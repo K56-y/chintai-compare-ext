@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>賃貸2年コスト比較</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <img src="/icons/icon48.png" width="22" height="22" alt="" />
+        <h1>保存物件の比較</h1>
+        <span class="license" id="license"></span>
+      </header>
+
+      <section class="summary">
+        <div class="stat"><span class="k">保存件数</span><span class="v" id="count">0</span></div>
+        <div class="stat"><span class="k">最安の実質月額</span><span class="v best-v" id="best">—</span></div>
+        <label class="sort">並び替え<select id="sort"></select></label>
+        <div class="actions">
+          <button type="button" id="csv" class="primary">CSVダウンロード</button>
+          <button type="button" id="tsv">TSVコピー</button>
+          <button type="button" id="clear" class="danger">全削除</button>
+        </div>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>物件</th>
+              <th class="num">実質月額</th>
+              <th class="num">初期費用</th>
+              <th class="num">2年総額</th>
+              <th class="num">月額合計</th>
+              <th class="num">徒歩</th>
+              <th class="num">㎡単価</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="empty" id="empty">
+          まだ保存された物件はありません。SUUMO・LIFULL HOME'S・アットホームの物件詳細ページ右下のパネルから保存できます。
+        </p>
+      </div>
+
+      <details class="settings">
+        <summary>初期費用のデフォルト設定（仲介手数料・保証料・火災保険/鍵交換・更新料）</summary>
+        <form id="settings">
+          <div class="grid">
+            <label>仲介手数料（家賃の何ヶ月分・税込）<input name="brokerageMonths" type="number" min="0" max="1.1" step="0.05" required /></label>
+            <label>保証会社初回（月額合計の何ヶ月分）<input name="guarantorRatio" type="number" min="0" max="2" step="0.05" required /></label>
+            <label>火災保険・鍵交換の目安（円）<input name="insuranceKeyYen" type="number" min="0" max="500000" step="1000" required /></label>
+            <label>更新料の目安（家賃の何ヶ月分・0〜1）<input name="renewalMonths" type="number" min="0" max="1" step="0.1" required /></label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="primary">設定を保存</button>
+            <button type="button" id="resetFees">初期値に戻す</button>
+            <span class="hint">保存済み物件は保存時の設定で計算されています。開いている物件ページには即時反映されます。</span>
+          </div>
+        </form>
+      </details>
+      <p class="disclaimer">
+        表示額は目安の概算です。SUUMO（リクルート）・LIFULL HOME'S（LIFULL）・アットホームとは関係のない非公式ツールです。データはこのブラウザ内にのみ保存されます。
+      </p>
+    </main>
+    <script type="module" src="/src/popup/main.ts"></script>
+  </body>
+</html>

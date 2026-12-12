@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { csvBytes, csvFileName, escapeCsvField, escapeTsvField, EXPORT_COLUMNS, toCsv, toTsv, UTF8_BOM } from '../src/lib/export';
+import { listing } from './fixtures';
+
+describe('CSV export', () => {
+  it('starts with a UTF-8 BOM and uses CRLF', () => {
+    const csv = toCsv([listing()]);
+    expect(csv.startsWith(UTF8_BOM)).toBe(true);
+    expect(Array.from(csvBytes([listing()]).slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const lines = csv.slice(1).split('\r\n');
+    expect(lines[0]).toBe(EXPORT_COLUMNS.map((c) => c.header).join(','));
+    expect(lines).toHaveLength(3); // header, row, trailing empty
+    expect(lines[1].startsWith('サンプルハイツ 201,SUUMO,107854,2588500,343500,90000,85000,5000,85000,85000,1K,25.4,3543,7,5,,')).toBe(true);
+  });
+
+  it('quotes commas, quotes and newlines', () => {
+    expect(escapeCsvField('a,b')).toBe('"a,b"');
+    expect(escapeCsvField('say "hi"')).toBe('"say ""hi"""');
+    expect(escapeCsvField('line1\nline2')).toBe('"line1\nline2"');
+  });
+
+  it('defends against formula injection in text cells', () => {
+    for (const evil of ['=HYPERLINK("http://x")', '+1', '-1+2', '@SUM(A1)', '\tcmd', '\rcmd']) {
+      const out = escapeCsvField(evil);
+      expect(out.replace(/^"/, '').startsWith("'")).toBe(true);
+    }
+    const csv = toCsv([listing({ name: '=cmd|"/c calc"!A1', memo: '@evil' })]);
+    expect(csv).toContain(`"'=cmd|""/c calc""!A1"`);
+    expect(csv).toContain("'@evil");
+  });
+
+  it('does not alter numbers (negative numbers stay numeric)', () => {
+    expect(escapeCsvField(-500)).toBe('-500');
+    expect(escapeCsvField(null)).toBe('');
+    expect(escapeCsvField(Number.NaN)).toBe('');
+  });
+
+  it('builds a timestamped file name', () => {
+    expect(csvFileName(new Date(2026, 11, 12, 9, 5))).toBe('chintai-compare-20261212-0905.csv');
+  });
+});
+
+describe('TSV export', () => {
+  it('has no BOM, tab-separated, flattens tabs/newlines and guards formulas', () => {
+    const tsv = toTsv([listing({ memo: '日当たり良\n南向き\tバス別', name: '=1+1' })]);
+    expect(tsv.startsWith(UTF8_BOM)).toBe(false);
+    const [head, row] = tsv.split('\n');
+    expect(head.split('\t')).toHaveLength(EXPORT_COLUMNS.length);
+    const cells = row.split('\t');
+    expect(cells).toHaveLength(EXPORT_COLUMNS.length);
+    expect(cells[0]).toBe("'=1+1");
+    expect(cells[EXPORT_COLUMNS.findIndex((c) => c.header === 'メモ')]).toBe('日当たり良 南向き バス別');
+    // A leading tab is guarded before it is flattened, so "\t=x" can never paste as a formula.
+    expect(escapeTsvField('\t=x')).toBe("' =x");
+    expect(escapeTsvField(85000)).toBe('85000');
+  });
+});

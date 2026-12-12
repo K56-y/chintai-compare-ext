@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>screenshot-1: listing page + cost panel</title>
+    <link rel="stylesheet" href="./shared.css" />
+    <style>
+      .site-header { height: 56px; display: flex; align-items: center; gap: 24px; padding: 0 40px; background: #fff; border-bottom: 1px solid #e3e6ea; }
+      .logo { font-weight: 800; font-size: 19px; color: #8b95a1; letter-spacing: 0.06em; }
+      .crumbs { color: #9aa3ad; font-size: 12px; }
+      .content { padding: 22px 40px; width: 820px; }
+      h1 { font-size: 22px; margin: 0 0 14px; }
+      .gallery { display: flex; gap: 10px; }
+      .photo { width: 400px; height: 250px; border-radius: 10px; background: linear-gradient(160deg, #e9eef4, #d3dce6); display: grid; place-items: center; }
+      .plan { width: 220px; height: 250px; border-radius: 10px; background: #fff; border: 1px solid #e3e6ea; display: grid; place-items: center; }
+      .note { display: flex; gap: 18px; align-items: baseline; margin: 16px 0 12px; font-size: 13px; color: #4b5562; }
+      .property_view_note-emphasis { font-size: 30px; font-weight: 800; color: #c2410c; }
+      table { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+      th, td { border: 1px solid #e3e6ea; padding: 8px 10px; text-align: left; }
+      th { width: 110px; background: #f4f6f8; color: #59636e; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="caption">
+      <div class="caption-title">物件ページで <em>初期費用・2年総額・実質月額</em> を自動計算</div>
+      <div class="caption-sub">SUUMO・LIFULL HOME'S・アットホーム対応 ／ 仲介手数料・保証料・更新料まで込みで比較</div>
+    </div>
+    <div class="site-header">
+      <div class="logo">SAMPLE CHINTAI</div>
+      <div class="crumbs">賃貸トップ ＞ 東京都 ＞ サンプル区 ＞ サンプルハイツ</div>
+    </div>
+    <div class="content">
+      <h1 class="section_h1-header-title">サンプルハイツ 201</h1>
+      <div class="gallery">
+        <div class="photo">
+          <svg width="200" height="150" viewBox="0 0 200 150" aria-hidden="true">
+            <path d="M20 70 L100 18 L180 70" fill="none" stroke="#7d8a99" stroke-width="10" stroke-linejoin="round" />
+            <rect x="40" y="66" width="120" height="76" fill="#9aa6b4" />
+            <rect x="58" y="82" width="24" height="22" fill="#e9eef4" /><rect x="118" y="82" width="24" height="22" fill="#e9eef4" />
+            <rect x="88" y="104" width="24" height="38" fill="#6b7787" />
+          </svg>
+        </div>
+        <div class="plan">
+          <svg width="160" height="190" viewBox="0 0 160 190" aria-hidden="true">
+            <rect x="10" y="10" width="140" height="170" fill="none" stroke="#6b7480" stroke-width="4" />
+            <line x1="10" y1="120" x2="150" y2="120" stroke="#6b7480" stroke-width="3" />
+            <line x1="90" y1="120" x2="90" y2="180" stroke="#6b7480" stroke-width="3" />
+            <text x="80" y="70" font-size="16" text-anchor="middle" fill="#6b7480">洋室 7.5帖</text>
+          </svg>
+        </div>
+      </div>
+      <div class="note property_view_note-list">
+        <span class="property_view_note-emphasis">8.5万円</span>
+        <span>管理費・共益費: 5000円</span><span>敷金: 8.5万円</span><span>礼金: 8.5万円</span>
+      </div>
+      <table>
+        <tr><th>所在地</th><td>東京都サンプル区1-2-3</td><th>駅徒歩</th><td>サンプル線/サンプル駅 歩7分</td></tr>
+        <tr><th>間取り</th><td>1K</td><th>専有面積</th><td>25.4m²</td></tr>
+        <tr><th>築年数</th><td>築5年</td><th>階</th><td>2階/5階建</td></tr>
+        <tr><th>向き</th><td>南</td><th>建物種別</th><td>マンション</td></tr>
+      </table>
+    </div>
+    <script type="module" src="./listing.ts"></script>
+  </body>
+</html>

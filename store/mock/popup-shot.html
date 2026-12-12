@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>screenshot-2: popup comparison + CSV export</title>
+    <link rel="stylesheet" href="./shared.css" />
+    <style>
+      .stage { position: relative; height: 708px; display: flex; }
+      .left { width: 470px; padding: 30px 32px 0 40px; }
+      .points { margin: 0 0 20px; padding: 0; list-style: none; display: grid; gap: 10px; }
+      .points li { font-size: 15px; line-height: 1.5; padding-left: 26px; position: relative; }
+      .points li::before {
+        content: ''; position: absolute; left: 0; top: 4px; width: 16px; height: 16px; border-radius: 50%;
+        background: #1f5fae url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
+      }
+      .sheet { background: #fff; border: 1px solid #d8dee4; border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); overflow: hidden; font-size: 12px; }
+      .sheet-bar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #eef1f4; border-bottom: 1px solid #d8dee4; font-weight: 600; }
+      .sheet-bar .file { width: 14px; height: 16px; border-radius: 2px; background: #1a7f37; }
+      .sheet table { border-collapse: collapse; width: 100%; }
+      .sheet th, .sheet td { border: 1px solid #e3e6ea; padding: 5px 7px; white-space: nowrap; }
+      .sheet th { background: #f6f8fa; color: #59636e; font-weight: 600; }
+      .sheet td.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .sheet td.t { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+      .sheet .rowno { background: #f6f8fa; color: #8c959f; text-align: center; width: 26px; }
+      .right { flex: 1; position: relative; background: #e9ecef; }
+      .toolbar { height: 44px; background: #dfe3e8; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #cfd5db; }
+      .omnibox { flex: 1; height: 28px; border-radius: 14px; background: #fff; color: #8c959f; font-size: 12px; display: flex; align-items: center; padding: 0 14px; }
+      .tb-icon { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #c9d3e0; }
+      .tb-icon img { width: 18px; height: 18px; }
+      .popup { position: absolute; top: 142px; right: 14px; width: 760px; height: 560px; border: none; border-radius: 10px; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28); }
+    </style>
+  </head>
+  <body>
+    <div class="caption">
+      <div class="caption-title">保存した物件を <em>実質月額・初期費用・駅徒歩・㎡単価</em> で並べ替え比較</div>
+      <div class="caption-sub">最安物件をハイライト ／ CSV（Excel対応）・TSV（スプレッドシート）にワンクリック出力</div>
+    </div>
+    <div class="stage">
+      <div class="left">
+        <ul class="points">
+          <li>4つの並び替えで <strong>本当に安い部屋</strong> がひと目でわかる</li>
+          <li>仲介手数料・保証料・更新料は自分の条件に合わせて設定</li>
+          <li>CSVはBOM付きUTF-8で <strong>Excelでも文字化けなし</strong></li>
+          <li>データはブラウザ内だけに保存。外部送信なし</li>
+        </ul>
+        <div class="sheet">
+          <div class="sheet-bar"><span class="file"></span><span id="csvName">chintai-compare.csv</span></div>
+          <table id="sheet"></table>
+        </div>
+      </div>
+      <div class="right">
+        <div class="toolbar">
+          <div class="omnibox">example.com/chintai/…</div>
+          <div class="tb-icon"><img src="/icons/icon48.png" alt="" /></div>
+        </div>
+      </div>
+    </div>
+    <iframe class="popup" src="../.tmp/popup.html" title="popup"></iframe>
+    <script type="module" src="./popup-shot.ts"></script>
+  </body>
+</html>

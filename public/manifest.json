@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "賃貸2年コスト計算＆物件比較｜SUUMO・HOME'S・アットホーム対応",
+  "short_name": "賃貸コスト比較",
+  "version": "1.0.0",
+  "description": "賃貸物件ページで初期費用・2年間総額・実質月額・㎡単価を自動計算。保存した物件を並べて比較し、CSV/TSVで出力。データは端末内のみに保存。",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "賃貸コスト比較：保存物件の比較・CSV出力",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://suumo.jp/chintai/*",
+        "https://suumo.jp/jj/chintai/*",
+        "https://www.homes.co.jp/chintai/*",
+        "https://www.athome.co.jp/chintai/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

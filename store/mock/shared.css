@@ -1,0 +1,27 @@
+/* Shared styles for store screenshot mock pages (rendered at exactly 1280×800 by scripts/screenshots.mjs). */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  width: 1280px;
+  height: 800px;
+  overflow: hidden;
+  background: #f7f8fa;
+  color: #1f2328;
+  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+dl, dd { margin: 0; }
+.caption {
+  height: 92px;
+  padding: 0 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  background: linear-gradient(90deg, #17498a, #2470c7);
+  color: #fff;
+}
+.caption-title { font-size: 28px; font-weight: 800; letter-spacing: 0.01em; }
+.caption-title em { font-style: normal; color: #ffd45c; }
+.caption-sub { font-size: 15px; opacity: 0.92; }

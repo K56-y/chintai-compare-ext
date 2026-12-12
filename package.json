@@ -1,0 +1,24 @@
+{
+  "name": "chintai-compare-ext",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SUUMO・LIFULL HOME'S・アットホーム対応 賃貸2年コスト計算＆物件比較 Chrome拡張 (Manifest V3)",
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/gen-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build && vite build -c vite.content.config.ts && node scripts/verify-dist.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "zip": "npm run build && node scripts/package-zip.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "verify:png": "node scripts/verify-png.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
