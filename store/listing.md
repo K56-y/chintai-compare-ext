@@ -39,11 +39,12 @@ Auto-calculates initial cost, 2-year total & true monthly rent on Japanese renta
 ・「その他費用」「ほか初期費用」「諸費用」「備考」から鍵交換・室内清掃・消毒・24時間サポート・町内会費などの隠れコストを自動抽出。月額の項目は×24ヶ月、一時金は初期費用に加算（鍵交換・火災保険が記載されていれば概算との二重計上を自動で回避）
 ・「更新料」が「なし」「-」なら0円、「1ヶ月」や金額の記載があればその値を採用。保証会社の「毎年更新料」「年間保証料」も2年総額に反映
 ・抽出した隠れコストはパネルで手修正・クリアでき、CSV/TSVにも出力
+・「駐車場」欄から駐車場の月額を自動取得（「無料」「賃料込」は0円）。「駐車場を含める」にチェックしたときだけ月額合計・2年間総額・実質月額に加算（ポップアップの設定で常に含めることも可能）
 ・月額合計（家賃＋管理費）を計算
 ・初期費用の目安を計算：敷金＋礼金＋仲介手数料（初期値：家賃1.1ヶ月）＋保証会社初回保証料（初期値：月額合計の0.5ヶ月）＋火災保険・鍵交換の目安（初期値：35,000円）
 ・2年間総額 ＝ 初期費用 ＋（月額合計＋その他月額）×24 ＋ 更新料（物件記載額、記載なしは初期値：家賃1ヶ月・0〜1ヶ月で設定可）＋ 保証会社更新料
 ・実質月額 ＝ 2年間総額 ÷ 24
-・㎡単価 ＝ 月額合計 ÷ 専有面積
+・㎡単価 ＝（家賃＋管理費）÷ 専有面積
 ・内見メモ（日当たり・騒音・内見候補など）を添えてワンクリック保存
 ・パネルは最小化すると「実質月額 ¥〇〇」の小さな表示に。物件ページの邪魔をしません
 
@@ -73,6 +74,7 @@ Features
 - Auto-reads rent, management fee, deposit, key money, layout, floor area, walking minutes and building age from the listing (every field can be edited by hand; Japanese notation such as "8.5万", "1ヶ月", "なし" is understood).
 - Hidden costs: parses "その他費用 / ほか初期費用 / 諸費用 / 備考" cells (key change, cleaning, disinfection, 24-hour support, neighbourhood fees…). Monthly items are added ×24, one-time items to the initial cost, and an itemized key change / insurance replaces the default estimate instead of being counted twice.
 - Uses the listing's own renewal fee (¥0 when it says "なし"/"-") and the guarantor company's yearly renewal fee when stated. All hidden costs are editable in the panel and included in CSV/TSV.
+- Parking: reads the monthly parking fee from the "駐車場" cell (¥0 for free / included in rent). It is added to the monthly total, 2-year total and true monthly rent only when "Include parking" is checked (can be set as the default in the popup).
 - Monthly total (rent + management fee).
 - Initial cost estimate: deposit + key money + brokerage fee (default 1.1 months of rent) + guarantor first-year fee (default 0.5 months of the monthly total) + fire insurance / key change (default ¥35,000).
 - 2-year total = initial cost + (monthly total + other monthly fees) × 24 + renewal fee (as stated, else default 1 month) + guarantor yearly renewal.
@@ -102,8 +104,8 @@ Calculate the initial cost, 2-year total cost and true monthly rent of the Japan
 
 **`storage`**
 
-- JA：ユーザーが保存した物件（物件名・家賃などの数値・その他費用/更新料/保証会社更新料・計算結果・メモ・URL）と、初期費用のデフォルト設定・並び替え順・パネルの開閉状態を `chrome.storage.local` に保存し、ポップアップでの比較・CSV出力に使うためだけに使用します。データは端末外へ送信しません。
-- EN: Used only to store, in `chrome.storage.local` on the user's device, the listings the user saves (name, rent and other figures, calculated costs, memo, URL) plus default fee settings, sort order and panel state, so they can be compared and exported in the popup. Nothing leaves the device.
+- JA：ユーザーが保存した物件（物件名・家賃などの数値・その他費用/更新料/保証会社更新料/駐車場代・計算結果・メモ・URL）と、初期費用のデフォルト設定・駐車場代を含めるかどうか・並び替え順・パネルの開閉状態を `chrome.storage.local` に保存し、ポップアップでの比較・CSV出力に使うためだけに使用します。データは端末外へ送信しません。
+- EN: Used only to store, in `chrome.storage.local` on the user's device, the listings the user saves (name, rent and other figures incl. parking fee, calculated costs, memo, URL) plus default fee settings, the include-parking default, sort order and panel state, so they can be compared and exported in the popup. Nothing leaves the device.
 
 **コンテンツスクリプト / Content script** (`https://suumo.jp/chintai/*`, `https://suumo.jp/jj/chintai/*`, `https://www.homes.co.jp/chintai/*`, `https://www.athome.co.jp/chintai/*`)
 

@@ -38,11 +38,11 @@
       <h2>2. 取り扱う情報</h2>
       <h3>2-1. 物件ページから読み取る情報</h3>
       <p>
-        対応サイト（SUUMO・LIFULL HOME'S・アットホームの賃貸ページ）を開いたときに限り、そのページに表示されている物件名、家賃、管理費・共益費、敷金、礼金、間取り、専有面積、駅徒歩分数、築年数、その他費用・諸費用・備考に記載された費用、更新料、保証会社の更新料、ページURLを読み取ります。読み取りは計算パネルへの表示のためだけに、お使いのブラウザ内で行われます。
+        対応サイト（SUUMO・LIFULL HOME'S・アットホームの賃貸ページ）を開いたときに限り、そのページに表示されている物件名、家賃、管理費・共益費、敷金、礼金、間取り、専有面積、駅徒歩分数、築年数、その他費用・諸費用・備考に記載された費用、更新料、保証会社の更新料、駐車場料金、ページURLを読み取ります。読み取りは計算パネルへの表示のためだけに、お使いのブラウザ内で行われます。
       </p>
       <h3>2-2. ユーザーが保存する情報</h3>
       <p>
-        「比較リストに保存」を押した物件の上記情報・計算結果・任意で入力したメモ、およびユーザーが設定した初期費用のデフォルト値（仲介手数料・保証料・火災保険/鍵交換・更新料）、並び替え順、パネルの開閉状態を、Chromeの <code>chrome.storage.local</code>（お使いの端末内の領域）に保存します。
+        「比較リストに保存」を押した物件の上記情報・計算結果・任意で入力したメモ、およびユーザーが設定した初期費用のデフォルト値（仲介手数料・保証料・火災保険/鍵交換・更新料・駐車場代を含めるかどうか）、並び替え順、パネルの開閉状態を、Chromeの <code>chrome.storage.local</code>（お使いの端末内の領域）に保存します。
       </p>
 
       <h2>3. 外部送信・第三者提供</h2>
@@ -91,11 +91,11 @@
       <h2>2. Information handled</h2>
       <h3>2-1. Information read from listing pages</h3>
       <p>
-        Only on supported rental pages (SUUMO, LIFULL HOME'S, at home), the Extension reads the property name, rent, management fee, deposit, key money, layout, floor area, walking minutes to the station, building age, the fees listed under other costs / notes, the renewal fee, the guarantor company's renewal fee and the page URL shown on that page, solely to display them in the on-page calculator panel. This happens locally in your browser.
+        Only on supported rental pages (SUUMO, LIFULL HOME'S, at home), the Extension reads the property name, rent, management fee, deposit, key money, layout, floor area, walking minutes to the station, building age, the fees listed under other costs / notes, the renewal fee, the guarantor company's renewal fee, the parking fee and the page URL shown on that page, solely to display them in the on-page calculator panel. This happens locally in your browser.
       </p>
       <h3>2-2. Information you choose to save</h3>
       <p>
-        When you click "Save", the listing details above, the calculated costs and your optional memo are stored in <code>chrome.storage.local</code> on your device, together with your default fee settings (brokerage fee, guarantor fee, insurance/key-change estimate, renewal fee), sort order and panel state.
+        When you click "Save", the listing details above, the calculated costs and your optional memo are stored in <code>chrome.storage.local</code> on your device, together with your default fee settings (brokerage fee, guarantor fee, insurance/key-change estimate, renewal fee, whether to include parking), sort order and panel state.
       </p>
 
       <h2>3. Data transmission and sharing</h2>
