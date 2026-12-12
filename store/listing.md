@@ -13,7 +13,8 @@
 | カテゴリ / Category | 仕事効率化 / Productivity（Tools） |
 | 言語 / Language | 日本語（Japanese） |
 | バージョン / Version | 1.0.0 |
-| プライバシーポリシーURL | `docs/privacy-policy.html` を公開したURL（例：GitHub Pages）を入力 |
+| プライバシーポリシーURL / Privacy policy URL | https://k56-y.github.io/chintai-compare-ext/privacy-policy.html |
+| ソースコード / Source | https://github.com/K56-y/chintai-compare-ext |
 | 連絡先 / Contact | qdtns53@gmail.com |
 
 ## 概要（132文字以内）/ Summary (≤ 132 chars)
