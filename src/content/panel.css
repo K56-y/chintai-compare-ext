@@ -335,3 +335,51 @@ textarea:focus {
   color: var(--muted);
   text-align: center;
 }
+
+.hidden-costs {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+
+.hc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.link-btn {
+  all: unset;
+  white-space: nowrap;
+  flex: none;
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--accent);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.row3 {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.items {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.5;
+}

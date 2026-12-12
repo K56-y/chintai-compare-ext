@@ -6,12 +6,19 @@
  * and the panel asks the user to type it in.
  */
 import {
+  dedupeCostItems,
+  extractYenAmount,
   parseAge,
   parseArea,
+  parseCostItems,
   parseFeeAmount,
+  parseGuarantorAnnual,
   parseLayout,
+  parseRenewalFee,
   parseWalkMinutes,
   parseYen,
+  type CostItem,
+  type CostKind,
 } from '../lib/parseRental';
 import type { ListingInfo, SiteId } from '../lib/types';
 
@@ -125,7 +132,45 @@ const LABELS = {
   area: [/^(?:専有面積|面積|使用部分面積)$/, /専有面積|面積/],
   walk: [/^(?:交通|最寄駅|駅徒歩|アクセス|最寄り駅)$/, /交通|駅/],
   age: [/^(?:築年数|築年月|築年数\/築年月|竣工|完成時期|建築年月)$/, /築/],
+  renewal: [/^更新料$/, /^更新料/, /^更新(?:時)?費用$/],
+  guarantor: [/^保証会社$/, /^保証会社/, /^保証(?:人|委託)/],
 } as const;
+
+/** Cells that list extra fees as "項目名：金額" — the cell name decides the default kind. */
+const OTHER_COST_CELLS: readonly { re: RegExp; hint: CostKind | null }[] = [
+  { re: /^(?:その他月額費用|その他月額|月額費用|ほか月額費用|毎月の費用)/, hint: 'monthly' },
+  { re: /^(?:その他一時金|その他初期費用|ほか初期費用|初期費用その他|入居時費用|その他一時費用)/, hint: 'oneTime' },
+  { re: /^(?:その他費用|その他の費用|ほか諸費用|諸費用|その他諸費用|備考|その他)$/, hint: null },
+];
+const KEY_ROW = /^(?:鍵交換|鍵交換費用?|鍵交換代|カギ交換)$/;
+const INSURANCE_ROW = /^(?:損保|火災保険|損害保険|保険|住宅保険)$/;
+
+/** Hidden costs from every matching cell on the page (all cells, not only the first). */
+export function extractOtherCosts(pairs: readonly [string, string][]): CostItem[] {
+  const items: CostItem[] = [];
+  for (const [rawLabel, value] of pairs) {
+    const label = norm(rawLabel);
+    const cell = OTHER_COST_CELLS.find((c) => c.re.test(label));
+    if (cell) {
+      items.push(...parseCostItems(value, cell.hint));
+      continue;
+    }
+    // Dedicated rows: "鍵交換 | 22,000円", "損保 | 要 2万円 2年"
+    const category = KEY_ROW.test(label) ? 'key' : INSURANCE_ROW.test(label) ? 'insurance' : null;
+    if (!category) continue;
+    const yen = extractYenAmount(value);
+    const free = /^(?:なし|無し|無料|不要|込み?|-)$/.test(norm(value));
+    if (yen !== null || free) {
+      items.push({ label: category === 'key' ? '鍵交換' : '火災保険', amount: yen ?? 0, kind: 'oneTime', category });
+    }
+  }
+  return dedupeCostItems(items);
+}
+
+/** All values whose label matches (for cells that may repeat, e.g. PC + mobile tables). */
+function allByLabel(pairs: readonly [string, string][], patterns: readonly RegExp[]): string[] {
+  return pairs.filter(([l, v]) => v && patterns.some((re) => re.test(norm(l)))).map(([, v]) => v);
+}
 
 /**
  * Generic extraction with site-specific selectors taking precedence.
@@ -182,6 +227,23 @@ export function extractListing(
   const walkText = pick('walk', LABELS.walk);
   const ageText = pick('age', LABELS.age, /築年数|築年月/);
 
+  // --- hidden costs ---
+  const otherCosts = extractOtherCosts(pairs);
+  const renewalFee = parseRenewalFee(byLabel(pairs, LABELS.renewal) || inlineValue(doc, /更新料/), rentOrNull);
+  const monthlyTotal = rentOrNull !== null ? rentOrNull + (parseYen(feeText) ?? 0) : null;
+  // The guarantor's yearly fee is usually in the 保証会社 cell but sometimes in その他費用 / 備考.
+  const guarantorTexts: [string, boolean][] = [
+    ...allByLabel(pairs, LABELS.guarantor).map((v) => [v, true] as [string, boolean]),
+    ...pairs
+      .filter(([l]) => OTHER_COST_CELLS.some((c) => c.re.test(norm(l))))
+      .map(([, v]) => [v, false] as [string, boolean]),
+  ];
+  let guarantorAnnual: number | null = null;
+  for (const [t, isCell] of guarantorTexts) {
+    guarantorAnnual = parseGuarantorAnnual(t, monthlyTotal, isCell);
+    if (guarantorAnnual !== null) break;
+  }
+
   const name = cleanName(
     firstText(doc, sel.name) ||
       textOf(doc.querySelector('h1')) ||
@@ -200,6 +262,9 @@ export function extractListing(
     area: parseArea(areaText),
     walkMinutes: parseWalkMinutes(walkText),
     age: parseAge(ageText, now),
+    otherCosts,
+    renewalFee,
+    guarantorAnnual,
     url: `${url.origin}${url.pathname}${url.search}`,
   };
 }

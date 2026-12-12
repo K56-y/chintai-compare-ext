@@ -10,7 +10,7 @@ describe('CSV export', () => {
     const lines = csv.slice(1).split('\r\n');
     expect(lines[0]).toBe(EXPORT_COLUMNS.map((c) => c.header).join(','));
     expect(lines).toHaveLength(3); // header, row, trailing empty
-    expect(lines[1].startsWith('サンプルハイツ 201,SUUMO,107854,2588500,343500,90000,85000,5000,85000,85000,1K,25.4,3543,7,5,,')).toBe(true);
+    expect(lines[1].startsWith('サンプルハイツ 201,SUUMO,107854,2588500,343500,90000,85000,5000,85000,85000,1K,25.4,3543,7,5,,,,,,,,')).toBe(true);
   });
 
   it('quotes commas, quotes and newlines', () => {
@@ -37,6 +37,23 @@ describe('CSV export', () => {
 
   it('builds a timestamped file name', () => {
     expect(csvFileName(new Date(2026, 11, 12, 9, 5))).toBe('chintai-compare-20261212-0905.csv');
+  });
+});
+
+describe('hidden-cost columns', () => {
+  it('exports その他一時金・その他月額・保証会社更新料・更新料・保険/鍵・内訳', () => {
+    const csv = toCsv([
+      listing({ otherOneTime: 77000, otherMonthly: 1100, guarantorAnnual: 10000, renewalFee: 0, insuranceKey: 17500, otherCostNote: '鍵交換 ¥22,000, 清掃 ¥55,000' }),
+    ]);
+    const [head, row] = csv.slice(1).split('\r\n');
+    const h = head.split(',');
+    for (const c of ['その他一時金', 'その他月額', '保証会社更新料(年)', '更新料', '火災保険・鍵交換', 'その他費用内訳']) expect(h).toContain(c);
+    expect(row).toContain(',77000,1100,10000,0,17500,"鍵交換 ¥22,000, 清掃 ¥55,000",');
+  });
+  it('leaves the columns empty for listings saved by older versions', () => {
+    const tsv = toTsv([listing()]);
+    const cells = tsv.split('\n')[1].split('\t');
+    expect(cells[EXPORT_COLUMNS.findIndex((c) => c.header === 'その他一時金')]).toBe('');
   });
 });
 

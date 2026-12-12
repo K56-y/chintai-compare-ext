@@ -16,10 +16,10 @@ const store = createStore({
 });
 
 const info = suumo.extract(document, new URL('https://example.com/chintai/jnc_000000000001/'));
-if (info.rent !== 85000 || info.walkMinutes !== 7) throw new Error(`mock extraction failed: ${JSON.stringify(info)}`);
+if (info.rent !== 85000 || info.walkMinutes !== 7 || info.otherCosts.length !== 3 || info.guarantorAnnual !== 10000 || info.renewalFee !== 0) throw new Error(`mock extraction failed: ${JSON.stringify(info)}`);
 
 const panel = new CostPanel({ site: 'suumo', store, settings: DEFAULT_SETTINGS, onRefresh() {} });
-panel.host.style.cssText += ';top:104px;bottom:auto;right:40px;';
+panel.host.style.cssText += ';top:100px;bottom:auto;right:40px;zoom:0.86;';
 panel.mount();
 panel.setListing(info, 'ok');
 const memo = panel.host.shadowRoot!.querySelector<HTMLTextAreaElement>('[data-ref="memo"]')!;

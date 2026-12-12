@@ -1,4 +1,7 @@
 /** Shared domain types. */
+import type { CostItem } from './parseRental';
+
+export type { CostItem } from './parseRental';
 
 export type SiteId = 'suumo' | 'homes' | 'athome';
 
@@ -28,6 +31,12 @@ export interface ListingInfo {
   walkMinutes: number | null;
   /** 築年数 (年). 新築 = 0. */
   age: number | null;
+  /** Items parsed from その他費用 / ほか初期費用 / 諸費用 / 備考 cells (and 鍵交換・損保 rows). */
+  otherCosts: CostItem[];
+  /** 更新料 as stated on the page (0 for "なし"); null when the page does not say. */
+  renewalFee: number | null;
+  /** 保証会社の年間更新料 (円/年); null when the page does not say. */
+  guarantorAnnual: number | null;
   url: string;
 }
 
@@ -50,6 +59,16 @@ export interface SavedListing {
   twoYearTotal: number;
   trueMonthly: number;
   pricePerSqm: number | null;
+  /** Hidden costs (optional: listings saved by older versions do not have them). */
+  otherOneTime?: number;
+  otherMonthly?: number;
+  guarantorAnnual?: number | null;
+  /** 更新料 used in the 2-year total. */
+  renewalFee?: number;
+  /** 火災保険・鍵交換 used in the initial cost. */
+  insuranceKey?: number;
+  /** "鍵交換費用 ¥22,000・24時間サポート ¥1,100/月" */
+  otherCostNote?: string;
   memo: string;
   savedAt: string;
 }

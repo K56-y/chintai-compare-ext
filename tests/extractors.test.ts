@@ -77,6 +77,9 @@ describe('SUUMO extractor', () => {
       area: 25.4,
       walkMinutes: 8,
       age: 5,
+      otherCosts: [],
+      renewalFee: null,
+      guarantorAnnual: null,
       url: 'https://suumo.jp/chintai/jnc_000012345678/?bc=100&utm_source=x',
     });
   });
@@ -186,5 +189,73 @@ describe('helpers', () => {
     expect(isDetailPage(athome, d, url, athome.extract(d, url, NOW))).toBe(true);
     const list = doc(ATHOME_HTML + ATHOME_HTML + ATHOME_HTML);
     expect(isDetailPage(athome, list, url, athome.extract(list, url, NOW))).toBe(false);
+  });
+});
+
+describe('hidden costs', () => {
+  it('SUUMO: ほか初期費用 / ほか諸費用 / 保証会社 / 損保 rows', () => {
+    const html = SUUMO_HTML.replace(
+      '</table>',
+      `<tr><th>ほか初期費用</th><td>鍵交換費用：22,000円、室内清掃費用：55,000円</td></tr>
+       <tr><th>ほか諸費用</th><td>24時間管理費：1,100円、町内会費 年額3,600円</td></tr>
+       <tr><th>保証会社</th><td>保証会社利用必 初回保証料：総賃料の50% 毎年更新料10000円</td></tr>
+       <tr><th>損保</th><td>要 2年 18,000円</td></tr>
+       <tr><th>更新料</th><td>-</td></tr></table>`,
+    );
+    const info = suumo.extract(doc(html), new URL('https://suumo.jp/chintai/jnc_1/'), NOW);
+    expect(info.otherCosts).toEqual([
+      { label: '鍵交換費用', amount: 22000, kind: 'oneTime', category: 'key' },
+      { label: '室内清掃費用', amount: 55000, kind: 'oneTime', category: 'other' },
+      { label: '24時間管理費', amount: 1100, kind: 'monthly', category: 'other' },
+      { label: '町内会費', amount: 300, kind: 'monthly', category: 'other' },
+      { label: '火災保険', amount: 18000, kind: 'oneTime', category: 'insurance' },
+    ]);
+    expect(info.guarantorAnnual).toBe(10000);
+    expect(info.renewalFee).toBe(0);
+  });
+
+  it("HOME'S: その他初期費用 / その他月額費用 / 更新料 in months", () => {
+    const html = HOMES_HTML.replace(
+      '</table>',
+      `<tr><th>その他初期費用</th><td>抗菌施工 16,500円 / 安心サポート 1,650円</td></tr>
+       <tr><th>その他月額費用</th><td>インターネット 550円</td></tr>
+       <tr><th>更新料</th><td>新賃料の1ヶ月</td></tr>
+       <tr><th>保証会社</th><td>加入要 初回保証料30,000円 年額保証料 12,000円</td></tr></table>`,
+    );
+    const info = homes.extract(doc(html), new URL('https://www.homes.co.jp/chintai/room/abc/'), NOW);
+    expect(info.otherCosts).toEqual([
+      // cell says 初期費用 → one-time even though "サポート" usually means monthly
+      { label: '抗菌施工', amount: 16500, kind: 'oneTime', category: 'other' },
+      { label: '安心サポート', amount: 1650, kind: 'oneTime', category: 'other' },
+      { label: 'インターネット', amount: 550, kind: 'monthly', category: 'other' },
+    ]);
+    expect(info.renewalFee).toBe(92000);
+    expect(info.guarantorAnnual).toBe(12000);
+  });
+
+  it('アットホーム: その他一時金 / 鍵交換 row / 更新料 なし / 備考 / duplicated tables', () => {
+    const extra = `<table>
+       <tr><th>その他一時金</th><td>クリーニング：33,000円、消毒料：11,000円</td></tr>
+       <tr><th>鍵交換</th><td>16,500円</td></tr>
+       <tr><th>更新料</th><td>なし</td></tr>
+       <tr><th>備考</th><td>ペット相談 24時間サポート：月額990円</td></tr>
+       <tr><th>保証会社</th><td>利用必須</td></tr></table>`;
+    const info = athome.extract(doc(ATHOME_HTML + extra + extra), new URL('https://www.athome.co.jp/chintai/1234567890/'), NOW);
+    expect(info.otherCosts).toEqual([
+      { label: 'クリーニング', amount: 33000, kind: 'oneTime', category: 'other' },
+      { label: '消毒料', amount: 11000, kind: 'oneTime', category: 'other' },
+      { label: '鍵交換', amount: 16500, kind: 'oneTime', category: 'key' },
+      { label: '24時間サポート', amount: 990, kind: 'monthly', category: 'other' },
+    ]);
+    expect(info.renewalFee).toBe(0);
+    expect(info.guarantorAnnual).toBeNull();
+  });
+
+  it('reads the guarantor renewal from その他費用 only when it mentions 保証/更新', () => {
+    const html = `<table><tr><th>賃料</th><td>9万円</td></tr>
+      <tr><th>その他費用</th><td>保証会社年間保証料：10,000円、町会費 年1回 2,400円</td></tr></table>`;
+    const info = athome.extract(doc(html), new URL('https://www.athome.co.jp/chintai/1234567890/'), NOW);
+    expect(info.guarantorAnnual).toBe(10000);
+    expect(info.otherCosts).toEqual([{ label: '町会費', amount: 200, kind: 'monthly', category: 'other' }]);
   });
 });

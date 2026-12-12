@@ -2,10 +2,14 @@
  * Rental cost calculations. Pure logic.
  *
  *   月額合計   = 家賃 + 管理費
- *   初期費用   = 敷金 + 礼金 + 仲介手数料(家賃×N) + 保証会社初回(月額合計×R) + 火災保険・鍵交換目安
- *   2年間総額 = 初期費用 + 月額合計×24 + 更新料(家賃×M)
+ *   初期費用   = 敷金 + 礼金 + 仲介手数料(家賃×N) + 保証会社初回(月額合計×R)
+ *              + 火災保険・鍵交換(概算) + その他一時金
+ *   2年間総額 = 初期費用 + (月額合計 + その他月額)×24 + 更新料 + 保証会社更新料(年額×1回)
  *   実質月額   = 2年間総額 ÷ 24
  *   ㎡単価     = 月額合計 ÷ 専有面積
+ *
+ * 更新料 uses the amount stated on the page when there is one (incl. 0 for "なし"), otherwise 家賃×M.
+ * The 火災保険・鍵交換 estimate is reduced when the page itself lists those items (no double counting).
  *
  * 敷金 is counted as a cost (conservative: restoration charges usually consume part of it).
  */
@@ -37,6 +41,9 @@ export const FEE_LIMITS = {
   renewalMonths: { min: 0, max: 1 },
 } as const;
 
+/** Guarantor renewals that fall inside the 2-year window (yearly renewal → once, at month 12). */
+export const GUARANTOR_RENEWALS_IN_2Y = 1;
+
 export interface CostInput {
   rent: number;
   managementFee: number;
@@ -44,6 +51,16 @@ export interface CostInput {
   keyMoney: number;
   /** ㎡. null / 0 → ㎡単価 is not computed. */
   area: number | null;
+  /** その他一時金 (円), added to the initial cost. */
+  otherOneTime?: number;
+  /** その他月額 (円/月), added ×24 to the 2-year total. */
+  otherMonthly?: number;
+  /** 保証会社の年間更新料 (円/年). */
+  guarantorAnnual?: number | null;
+  /** 更新料 stated on the page (円). null / undefined → 家賃 × fees.renewalMonths. */
+  renewalFee?: number | null;
+  /** 火災保険・鍵交換 (円). null / undefined → fees.insuranceKeyYen. */
+  insuranceKey?: number | null;
 }
 
 export interface CostBreakdown {
@@ -51,13 +68,23 @@ export interface CostBreakdown {
   brokerageFee: number;
   guarantorFee: number;
   insuranceKey: number;
+  otherOneTime: number;
   initialCost: number;
+  otherMonthly: number;
+  /** その他月額 × 24. */
+  otherMonthlyTotal: number;
   renewalFee: number;
+  /** Where 更新料 came from. */
+  renewalSource: 'listing' | 'default';
+  /** 保証会社更新料 inside the 2 years (年額 × 1). */
+  guarantorRenewal: number;
   twoYearTotal: number;
   trueMonthly: number;
   /** 円/㎡ (rounded), or null without an area. */
   pricePerSqm: number | null;
 }
+
+const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
 const clean = (n: number | null | undefined): number => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0);
 
@@ -82,10 +109,17 @@ export function calculateCosts(input: CostInput, fees: FeeSettings = DEFAULT_FEE
   const monthlyTotal = Math.round(rent + clean(input.managementFee));
   const brokerageFee = Math.round(rent * f.brokerageMonths);
   const guarantorFee = Math.round(monthlyTotal * f.guarantorRatio);
-  const insuranceKey = Math.round(f.insuranceKeyYen);
-  const initialCost = Math.round(clean(input.deposit) + clean(input.keyMoney) + brokerageFee + guarantorFee + insuranceKey);
-  const renewalFee = Math.round(rent * f.renewalMonths);
-  const twoYearTotal = initialCost + monthlyTotal * MONTHS + renewalFee;
+  const insuranceKey = Math.round(isNum(input.insuranceKey) ? clean(input.insuranceKey) : f.insuranceKeyYen);
+  const otherOneTime = Math.round(clean(input.otherOneTime));
+  const initialCost = Math.round(
+    clean(input.deposit) + clean(input.keyMoney) + brokerageFee + guarantorFee + insuranceKey + otherOneTime,
+  );
+  const stated = isNum(input.renewalFee);
+  const renewalFee = Math.round(stated ? clean(input.renewalFee) : rent * f.renewalMonths);
+  const otherMonthly = Math.round(clean(input.otherMonthly));
+  const otherMonthlyTotal = otherMonthly * MONTHS;
+  const guarantorRenewal = Math.round(clean(input.guarantorAnnual) * GUARANTOR_RENEWALS_IN_2Y);
+  const twoYearTotal = initialCost + monthlyTotal * MONTHS + otherMonthlyTotal + renewalFee + guarantorRenewal;
   const trueMonthly = Math.round(twoYearTotal / MONTHS);
   const area = clean(input.area);
   const pricePerSqm = area > 0 && monthlyTotal > 0 ? Math.round(monthlyTotal / area) : null;
@@ -94,8 +128,13 @@ export function calculateCosts(input: CostInput, fees: FeeSettings = DEFAULT_FEE
     brokerageFee,
     guarantorFee,
     insuranceKey,
+    otherOneTime,
     initialCost,
+    otherMonthly,
+    otherMonthlyTotal,
     renewalFee,
+    renewalSource: stated ? 'listing' : 'default',
+    guarantorRenewal,
     twoYearTotal,
     trueMonthly,
     pricePerSqm,
@@ -112,4 +151,32 @@ export function formatYen(n: number | null | undefined): string {
 export function formatMan(n: number | null | undefined): string {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
   return `${Math.round(n / 100) / 100}万円`;
+}
+
+export interface InsuranceKeyEstimate {
+  /** Yen still to add as an estimate. */
+  yen: number;
+  /** The page lists a key-change item, so the key half of the estimate was dropped. */
+  keyListed: boolean;
+  /** The page lists an insurance item, so the insurance half of the estimate was dropped. */
+  insuranceListed: boolean;
+}
+
+/** Share of the 火災保険・鍵交換 estimate assumed to be the key change (the rest is insurance). */
+export const KEY_SHARE_OF_ESTIMATE = 0.5;
+
+/**
+ * 火災保険・鍵交換の概算 minus what the listing already itemizes, so the same cost is never added twice.
+ * Key and insurance listed → 0; only one of them → the other half of the estimate; neither → full estimate.
+ */
+export function estimateInsuranceKey(
+  estimateYen: number,
+  items: readonly { category: 'key' | 'insurance' | 'other'; kind: 'oneTime' | 'monthly' }[],
+): InsuranceKeyEstimate {
+  const keyListed = items.some((i) => i.category === 'key' && i.kind === 'oneTime');
+  const insuranceListed = items.some((i) => i.category === 'insurance');
+  const base = clean(estimateYen);
+  const keyPart = Math.round(base * KEY_SHARE_OF_ESTIMATE);
+  const yen = (keyListed ? 0 : keyPart) + (insuranceListed ? 0 : base - keyPart);
+  return { yen, keyListed, insuranceListed };
 }

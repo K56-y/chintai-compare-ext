@@ -3,7 +3,7 @@
  * All inputs are NFKC-normalized first, so full-width digits / "㎡" / "，" are handled.
  */
 
-const NONE_RE = /^(?:なし|無し|無|ナシ|不要|-+|ー+|―+|‐+|—+|–+|0+(?:円|万円)?)$/;
+const NONE_RE = /^(?:なし|無し|無|ナシ|不要|無料|-+|ー+|―+|‐+|—+|–+|0+(?:円|万円)?)$/;
 
 function norm(text: string | null | undefined): string {
   return (text ?? '')
@@ -38,6 +38,8 @@ export function parseYen(text: string | null | undefined): number | null {
 }
 
 /** "1ヶ月" / "1ヵ月" / "1か月" / "1カ月" / "1ケ月" / "0.5ヶ月" → months. Otherwise null. */
+const MONTHS_RE = /(\d+(?:\.\d+)?)(?:ヶ|ヵ|か|カ|ケ|箇|个)月/;
+
 export function parseMonths(text: string | null | undefined): number | null {
   const m = norm(text).match(/(\d+(?:\.\d+)?)(?:ヶ|ヵ|か|カ|ケ|箇|个)?月/);
   return m ? Number(m[1]) : null;
@@ -51,10 +53,14 @@ export function parseFeeAmount(text: string | null | undefined, rent: number | n
   const t = norm(text);
   if (!t) return null;
   if (NONE_RE.test(t)) return 0;
-  if (/[円万¥]/.test(t)) return parseYen(t);
-  const months = parseMonths(t);
-  if (months !== null) return rent !== null ? Math.round(rent * months) : null;
-  return parseYen(t);
+  // "1ヶ月(更新事務手数料11,000円)" → the months value comes first, so it wins over the yen aside.
+  const monthsAt = t.search(MONTHS_RE);
+  const yenAt = t.search(/\d[\d,.]*(?:万|円)|[¥]\d/);
+  if (monthsAt !== -1 && (yenAt === -1 || monthsAt <= yenAt)) {
+    const months = parseMonths(t.slice(monthsAt));
+    return months !== null && rent !== null ? Math.round(rent * months) : null;
+  }
+  return yenAt !== -1 ? parseYen(t.slice(yenAt)) : parseYen(t);
 }
 
 /**
@@ -118,4 +124,165 @@ export function parseNumber(text: string | null | undefined): number | null {
   if (!t) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
+}
+
+// ---------------------------------------------------------------------------
+// Hidden costs: その他費用 / 諸費用 / 更新料 / 保証会社
+// ---------------------------------------------------------------------------
+
+export type CostKind = 'oneTime' | 'monthly';
+export type CostCategory = 'key' | 'insurance' | 'other';
+
+/** One fee item found in an "その他費用"-style cell. `amount` is yen per month for monthly items. */
+export interface CostItem {
+  label: string;
+  amount: number;
+  kind: CostKind;
+  category: CostCategory;
+}
+
+/** Text with spaces kept (single), NFKC-normalized. */
+function soft(text: string | null | undefined): string {
+  return (text ?? '').normalize('NFKC').replace(/[\s 　]+/g, ' ').trim();
+}
+
+/**
+ * First explicit yen amount in the text: "22,000円", "2.2万円", "1万5000円", "¥1,100".
+ * Bare numbers without 円/万/¥ are ignored so "2年" or "24時間" are never read as prices.
+ */
+export function extractYenAmount(text: string | null | undefined): number | null {
+  const t = norm(text);
+  const m = t.match(/(\d+(?:\.\d+)?)万(\d[\d,]*)?円?|[¥￥](\d[\d,]*)|(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?円/);
+  if (!m) return null;
+  if (m[1] !== undefined) return Math.round(Number(m[1]) * 10000 + (m[2] ? Number(m[2].replace(/,/g, '')) : 0));
+  return Number((m[3] ?? m[4]).replace(/,/g, ''));
+}
+
+/** Amount text says the fee is charged every month / every year. */
+const PER_MONTH_RE = /\/月|月額|毎月|月々|ヶ月毎|か月毎|カ月毎|月払/;
+const PER_YEAR_RE = /\/年|年額|年間|毎年|1年毎|1年ごと|年1回/;
+/** Item name says it is a one-off payment, whatever else it says. */
+const ONE_TIME_HINT_RE = /初回|入居時|契約時|退去時|一時金|初期|入会金/;
+/** Item name for a recurring fee. */
+const MONTHLY_NAME_RE = /24時間|サポート|管理費|町内会|町会費|町費|自治会|水道|ネット|インターネット|月額|毎月|\/月/;
+const KEY_RE = /鍵|キー|シリンダー/;
+const INSURANCE_RE = /保険|損保/;
+/** Costs already counted elsewhere (rent, deposit, key money, brokerage, renewal, guarantor). */
+const EXCLUDED_LABEL_RE =
+  /^(?:賃料|家賃|敷金|礼金|保証金|敷引|償却|仲介手数料|更新料|更新事務手数料|管理費|共益費|管理費等|管理費・共益費)$|保証会社|保証料|保証委託/;
+
+/** Split "鍵交換費用：22,000円、室内清掃費用：55,000円 / 24時間サポート 1,100円/月" into item strings. */
+export function splitCostSegments(text: string): string[] {
+  return soft(text)
+    .split(/[、;；\n。]+|,(?!\d{3})|(?<=円|込|無料|不要)\s*[/|]\s*(?![月年])|(?<=[円込料\d)])\s+(?=[^\s\d:：,、]{2,}\s*[:：])/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function classifyKind(label: string, segment: string, hint: CostKind | null): CostKind | 'annual' {
+  if (PER_YEAR_RE.test(segment)) return 'annual';
+  if (PER_MONTH_RE.test(segment)) return 'monthly';
+  if (ONE_TIME_HINT_RE.test(label)) return 'oneTime';
+  if (hint) return hint;
+  if (MONTHLY_NAME_RE.test(label)) return 'monthly';
+  return 'oneTime';
+}
+
+function cleanLabel(label: string): string {
+  return label
+    .replace(/[(（][^)）]*(?:税|込|別)[^)）]*[)）]/g, '')
+    .replace(/^[・※●■◆\-\s]+|[\s:：=]+$/g, '')
+    .trim()
+    .slice(0, 40);
+}
+
+/**
+ * Parse "項目名：金額" items out of an その他費用 / 諸費用 / 備考 cell.
+ * Annual fees ("町内会費 年額3,600円") become monthly items (÷12) so ×24 gives the 2-year cost.
+ * "鍵交換：無料" is kept as a ¥0 key item — it still tells us the key change is not an extra cost.
+ * `hint` is the kind implied by the cell itself ("その他月額費用" → monthly, "その他一時金" → oneTime).
+ */
+export function parseCostItems(text: string | null | undefined, hint: CostKind | null = null): CostItem[] {
+  const items: CostItem[] = [];
+  for (const seg of splitCostSegments(text ?? '')) {
+    const m =
+      seg.match(/^(.+?)\s*[:：=]\s*(.+)$/) ??
+      seg.match(/^(.*?[^\d,.\s])\s*((?:月額|年額|毎月|毎年|年1回|年間|\/月)?\s*[¥]?\d[\d,.]*\s*万?\s*円?.*)$/) ??
+      seg.match(/^(.+?)\s*(無料|不要|なし|無し|込み|0円)$/);
+    if (!m) continue;
+    // Classify on the whole label, but display only the last word: free text before the item name
+    // ("ペット相談 24時間サポート：月額990円") is not part of it.
+    const fullLabel = cleanLabel(m[1]);
+    const lastWord = cleanLabel(fullLabel.split(/\s+/).pop() ?? '');
+    const label = lastWord.length >= 2 ? lastWord : fullLabel;
+    const amountText = m[2];
+    if (!label || label.length < 2 || EXCLUDED_LABEL_RE.test(fullLabel) || EXCLUDED_LABEL_RE.test(label)) continue;
+    let amount = extractYenAmount(amountText);
+    if (amount === null) {
+      if (/^(?:無料|不要|なし|無し|込み|込|-|0)/.test(norm(amountText))) amount = 0;
+      else continue; // "要", "実費", "別途" … no number to add
+    }
+    const kind = classifyKind(fullLabel, seg, hint);
+    const category: CostCategory = KEY_RE.test(fullLabel) ? 'key' : INSURANCE_RE.test(fullLabel) ? 'insurance' : 'other';
+    items.push(
+      kind === 'annual'
+        ? { label, amount: Math.round(amount / 12), kind: 'monthly', category }
+        : { label, amount, kind, category },
+    );
+  }
+  return items;
+}
+
+/** Remove duplicate items (same label, amount and kind — e.g. the PC and mobile tables of one page). */
+export function dedupeCostItems(items: readonly CostItem[]): CostItem[] {
+  const seen = new Set<string>();
+  return items.filter((i) => {
+    const k = `${i.label}\u0000${i.amount}\u0000${i.kind}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+export function sumCostItems(items: readonly CostItem[], kind: CostKind): number {
+  return items.filter((i) => i.kind === kind).reduce((s, i) => s + i.amount, 0);
+}
+
+/**
+ * 更新料 as stated on the page. "-" / "なし" / "不要" / "0円" → 0, "新賃料の1ヶ月" → rent,
+ * "5万円" → 50000. Empty or unreadable → null (the default renewal months are used instead).
+ */
+export function parseRenewalFee(text: string | null | undefined, rent: number | null): number | null {
+  const t = norm(text);
+  if (!t) return null;
+  if (NONE_RE.test(t) || /^(?:なし|無し|無|不要|無料)/.test(t)) return 0;
+  return parseFeeAmount(t, rent);
+}
+
+/**
+ * Yearly renewal fee of the guarantor company, per year, from a 保証会社 cell such as
+ * "保証会社利用必須 初回保証料：総賃料の50% 毎年更新料10000円" or "年間保証料1万円".
+ * Percentages are applied to `monthlyTotal` (家賃＋管理費). Returns null when not stated.
+ * `guarantorCell` = the text comes from the 保証会社 cell itself; from any other cell (その他費用,
+ * 備考) a segment must also mention 保証 / 更新 to count.
+ */
+export function parseGuarantorAnnual(
+  text: string | null | undefined,
+  monthlyTotal: number | null,
+  guarantorCell = true,
+): number | null {
+  const segments = soft(text).split(/[、;；\n。]+|,(?!\d{3})|\s+(?=初回|以降|毎年|年間|年額|1年|更新)/);
+  for (const seg of segments) {
+    const n = seg.replace(/\s+/g, '');
+    if (!guarantorCell && !/保証|更新/.test(n)) continue;
+    const at = n.search(/毎年|年間|年額|1年毎|1年ごと|年1回|年次|以降年/);
+    if (at === -1) continue;
+    const tail = n.slice(at);
+    const yen = extractYenAmount(tail);
+    if (yen !== null) return yen;
+    const pct = tail.match(/(\d+(?:\.\d+)?)%/);
+    if (pct && monthlyTotal) return Math.round((monthlyTotal * Number(pct[1])) / 100);
+    if (/(?:なし|無し|不要|無料)/.test(tail)) return 0;
+  }
+  return null;
 }

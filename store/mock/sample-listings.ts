@@ -12,8 +12,14 @@ const RAW: Raw[] = [
   ['homes', 'リバーコート 2F', 72000, 4000, 72000, 72000, '1K', 22.0, 15, 18, 'バス便あり・静か'],
 ];
 
+const HIDDEN: Record<number, { otherOneTime?: number; otherMonthly?: number; guarantorAnnual?: number; renewalFee?: number; insuranceKey?: number }> = {
+  0: { otherOneTime: 77000, otherMonthly: 1100, guarantorAnnual: 10000, renewalFee: 0, insuranceKey: 17500 },
+  2: { otherOneTime: 44000, otherMonthly: 990 },
+};
+
 export const SAMPLE_LISTINGS: SavedListing[] = RAW.map(([site, name, rent, mgmt, deposit, key, layout, area, walk, age, memo], i) => {
-  const c = calculateCosts({ rent, managementFee: mgmt, deposit, keyMoney: key, area }, DEFAULT_FEES);
+  const hidden = HIDDEN[i] ?? {};
+  const c = calculateCosts({ rent, managementFee: mgmt, deposit, keyMoney: key, area, ...hidden }, DEFAULT_FEES);
   return {
     id: `sample-${i}`,
     site,
@@ -32,6 +38,11 @@ export const SAMPLE_LISTINGS: SavedListing[] = RAW.map(([site, name, rent, mgmt,
     twoYearTotal: c.twoYearTotal,
     trueMonthly: c.trueMonthly,
     pricePerSqm: c.pricePerSqm,
+    otherOneTime: c.otherOneTime,
+    otherMonthly: c.otherMonthly,
+    guarantorAnnual: hidden.guarantorAnnual ?? null,
+    renewalFee: c.renewalFee,
+    insuranceKey: c.insuranceKey,
     memo,
     savedAt: new Date(2026, 11, 12, 10 + i, 0).toISOString(),
   };

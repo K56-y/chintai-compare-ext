@@ -33,6 +33,9 @@ const info: ListingInfo = {
   area: 25.4,
   walkMinutes: 7,
   age: 5,
+  otherCosts: [],
+  renewalFee: null,
+  guarantorAnnual: null,
   url: 'https://suumo.jp/chintai/jnc_000000000001/',
 };
 
@@ -156,6 +159,84 @@ describe('CostPanel', () => {
     expect(refreshes()).toBe(1);
     panel.setListing(info, 'ok');
     expect(q<HTMLInputElement>('rent').value).toBe('85000');
+  });
+
+  it('shows extracted hidden costs, avoids double counting the key estimate, and saves them', async () => {
+    const { panel, q, store } = setup();
+    panel.setListing(
+      {
+        ...info,
+        otherCosts: [
+          { label: '鍵交換費用', amount: 22000, kind: 'oneTime', category: 'key' },
+          { label: '室内清掃費用', amount: 55000, kind: 'oneTime', category: 'other' },
+          { label: '24時間管理費', amount: 1100, kind: 'monthly', category: 'other' },
+        ],
+        renewalFee: 0,
+        guarantorAnnual: 10000,
+      },
+      'ok',
+    );
+    expect(q<HTMLInputElement>('otherOneTime').value).toBe('77000');
+    expect(q<HTMLInputElement>('otherMonthly').value).toBe('1100');
+    expect(q<HTMLInputElement>('guarantorAnnual').value).toBe('10000');
+    expect(q<HTMLInputElement>('renewal').value).toBe('0');
+    expect(q<HTMLInputElement>('insuranceKey').value).toBe('');
+    expect(q<HTMLInputElement>('insuranceKey').placeholder).toBe('概算 ¥17,500');
+    expect(q('costItems').textContent).toContain('鍵交換費用 ¥22,000');
+    expect(q('costItems').textContent).toContain('24時間管理費 ¥1,100/月');
+    expect(q('costItems').textContent).toContain('※鍵交換は物件記載額を採用し、概算から除外');
+    // initial: 85000+85000+93500+45000 + 17500 (insurance half) + 77000
+    const initial = 85000 + 85000 + 93500 + 45000 + 17500 + 77000;
+    expect(q('initial').textContent).toBe(`¥${initial.toLocaleString('en-US')}`);
+    // 2 years: + 90000×24 + 1100×24 + 更新料 0 + 保証更新 10000
+    const total = initial + 90000 * 24 + 1100 * 24 + 0 + 10000;
+    expect(q('twoYear').textContent).toBe(`¥${total.toLocaleString('en-US')}`);
+    expect(q('breakdown').textContent).toContain('更新料(物件記載) ¥0');
+    expect(q('breakdown').textContent).toContain('保証更新 ¥10,000');
+
+    q<HTMLButtonElement>('save').click();
+    await flush();
+    const [saved] = await store.getListings();
+    expect(saved).toMatchObject({
+      otherOneTime: 77000,
+      otherMonthly: 1100,
+      guarantorAnnual: 10000,
+      renewalFee: 0,
+      insuranceKey: 17500,
+      twoYearTotal: total,
+    });
+    expect(saved.otherCostNote).toBe('鍵交換費用 ¥22,000・室内清掃費用 ¥55,000／24時間管理費 ¥1,100/月');
+  });
+
+  it('lets the user override the hidden costs by hand, or clear them', () => {
+    const { panel, q, type } = setup();
+    panel.setListing(
+      { ...info, otherCosts: [{ label: '鍵交換', amount: 22000, kind: 'oneTime', category: 'key' }], guarantorAnnual: 10000 },
+      'ok',
+    );
+    type('insuranceKey', '20000');
+    expect(q('breakdown').textContent).toContain('保険/鍵 ¥20,000');
+    type('renewal', '0.5ヶ月');
+    expect(q('breakdown').textContent).toContain('更新料(物件記載) ¥42,500');
+    panel.setListing({ ...info, otherCosts: [{ label: '鍵交換', amount: 22000, kind: 'oneTime', category: 'key' }] }, 'ok');
+    expect(q<HTMLInputElement>('insuranceKey').value).toBe('20000'); // edited value survives re-extraction
+
+    q<HTMLButtonElement>('clearHidden').click();
+    expect(q<HTMLInputElement>('otherOneTime').value).toBe('');
+    expect(q<HTMLInputElement>('guarantorAnnual').value).toBe('');
+    expect(q<HTMLInputElement>('insuranceKey').placeholder).toBe('概算 ¥35,000'); // full estimate again
+    expect(q('costItems').textContent).toContain('抽出された隠れコストはありません');
+    expect(q('initial').textContent).toBe('¥343,500');
+    panel.setListing({ ...info, otherCosts: [{ label: '鍵交換', amount: 22000, kind: 'oneTime', category: 'key' }] }, 'ok');
+    expect(q<HTMLInputElement>('otherOneTime').value).toBe(''); // stays cleared for this listing
+  });
+
+  it('uses the default renewal months when the page does not state 更新料', () => {
+    const { panel, q } = setup();
+    panel.setListing(info, 'ok');
+    expect(q<HTMLInputElement>('renewal').value).toBe('');
+    expect(q<HTMLInputElement>('renewal').placeholder).toBe('既定 1ヶ月');
+    expect(q('breakdown').textContent).toContain('更新料(1ヶ月) ¥85,000');
   });
 
   it('never renders page text as HTML', () => {

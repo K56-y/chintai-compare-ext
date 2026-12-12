@@ -59,6 +59,9 @@ function describe(l: SavedListing): string {
     l.area !== null ? `${l.area}㎡` : '',
     l.age !== null ? (l.age === 0 ? '新築' : `築${l.age}年`) : '',
     `敷${shortYen(l.deposit)}/礼${shortYen(l.keyMoney)}`,
+    l.otherOneTime ? `他一時金${shortYen(l.otherOneTime)}` : '',
+    l.otherMonthly ? `他月額${formatYen(l.otherMonthly)}` : '',
+    l.guarantorAnnual ? `保証更新${formatYen(l.guarantorAnnual)}/年` : '',
   ]
     .filter(Boolean)
     .join('・');
