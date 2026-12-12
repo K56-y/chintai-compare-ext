@@ -1,12 +1,12 @@
 /**
  * Rental cost calculations. Pure logic.
  *
- *   月額合計   = 家賃 + 管理費
+ *   月額合計   = 家賃 + 管理費 (+ 駐車場代 when "駐車場を含める" is on)
  *   初期費用   = 敷金 + 礼金 + 仲介手数料(家賃×N) + 保証会社初回(月額合計×R)
  *              + 火災保険・鍵交換(概算) + その他一時金
  *   2年間総額 = 初期費用 + (月額合計 + その他月額)×24 + 更新料 + 保証会社更新料(年額×1回)
  *   実質月額   = 2年間総額 ÷ 24
- *   ㎡単価     = 月額合計 ÷ 専有面積
+ *   ㎡単価     = (家賃 + 管理費) ÷ 専有面積   — parking is excluded so rooms stay comparable
  *
  * 更新料 uses the amount stated on the page when there is one (incl. 0 for "なし"), otherwise 家賃×M.
  * The 火災保険・鍵交換 estimate is reduced when the page itself lists those items (no double counting).
@@ -61,10 +61,16 @@ export interface CostInput {
   renewalFee?: number | null;
   /** 火災保険・鍵交換 (円). null / undefined → fees.insuranceKeyYen. */
   insuranceKey?: number | null;
+  /** 駐車場の月額 (円). Only counted when includeParking is true. */
+  parkingFee?: number | null;
+  includeParking?: boolean;
 }
 
 export interface CostBreakdown {
+  /** 家賃 + 管理費 (+ 駐車場 when included). */
   monthlyTotal: number;
+  /** 駐車場の月額 actually added to monthlyTotal (0 when not included). */
+  parking: number;
   brokerageFee: number;
   guarantorFee: number;
   insuranceKey: number;
@@ -106,7 +112,9 @@ export function normalizeFees(raw: Partial<Record<keyof FeeSettings, unknown>> |
 export function calculateCosts(input: CostInput, fees: FeeSettings = DEFAULT_FEES): CostBreakdown {
   const f = normalizeFees(fees);
   const rent = clean(input.rent);
-  const monthlyTotal = Math.round(rent + clean(input.managementFee));
+  const housing = Math.round(rent + clean(input.managementFee));
+  const parking = input.includeParking ? Math.round(clean(input.parkingFee)) : 0;
+  const monthlyTotal = housing + parking;
   const brokerageFee = Math.round(rent * f.brokerageMonths);
   const guarantorFee = Math.round(monthlyTotal * f.guarantorRatio);
   const insuranceKey = Math.round(isNum(input.insuranceKey) ? clean(input.insuranceKey) : f.insuranceKeyYen);
@@ -122,9 +130,10 @@ export function calculateCosts(input: CostInput, fees: FeeSettings = DEFAULT_FEE
   const twoYearTotal = initialCost + monthlyTotal * MONTHS + otherMonthlyTotal + renewalFee + guarantorRenewal;
   const trueMonthly = Math.round(twoYearTotal / MONTHS);
   const area = clean(input.area);
-  const pricePerSqm = area > 0 && monthlyTotal > 0 ? Math.round(monthlyTotal / area) : null;
+  const pricePerSqm = area > 0 && housing > 0 ? Math.round(housing / area) : null;
   return {
     monthlyTotal,
+    parking,
     brokerageFee,
     guarantorFee,
     insuranceKey,

@@ -37,6 +37,8 @@ export interface ListingInfo {
   renewalFee: number | null;
   /** 保証会社の年間更新料 (円/年); null when the page does not say. */
   guarantorAnnual: number | null;
+  /** 駐車場の月額 (円); 0 for 無料/賃料込, null when there is no parking or no price. */
+  parkingFee: number | null;
   url: string;
 }
 
@@ -69,6 +71,10 @@ export interface SavedListing {
   insuranceKey?: number;
   /** "鍵交換費用 ¥22,000・24時間サポート ¥1,100/月" */
   otherCostNote?: string;
+  /** 駐車場の月額 (円) as entered; null when none. */
+  parkingFee?: number | null;
+  /** Whether parkingFee was included in monthlyTotal / 2年総額 / 実質月額. */
+  includeParking?: boolean;
   memo: string;
   savedAt: string;
 }

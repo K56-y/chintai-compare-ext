@@ -167,9 +167,9 @@ const ONE_TIME_HINT_RE = /初回|入居時|契約時|退去時|一時金|初期|
 const MONTHLY_NAME_RE = /24時間|サポート|管理費|町内会|町会費|町費|自治会|水道|ネット|インターネット|月額|毎月|\/月/;
 const KEY_RE = /鍵|キー|シリンダー/;
 const INSURANCE_RE = /保険|損保/;
-/** Costs already counted elsewhere (rent, deposit, key money, brokerage, renewal, guarantor). */
+/** Costs counted elsewhere (rent, deposit, key money, brokerage, renewal, guarantor, parking toggle). */
 const EXCLUDED_LABEL_RE =
-  /^(?:賃料|家賃|敷金|礼金|保証金|敷引|償却|仲介手数料|更新料|更新事務手数料|管理費|共益費|管理費等|管理費・共益費)$|保証会社|保証料|保証委託/;
+  /^(?:賃料|家賃|敷金|礼金|保証金|敷引|償却|仲介手数料|更新料|更新事務手数料|管理費|共益費|管理費等|管理費・共益費)$|保証会社|保証料|保証委託|駐車場|駐車料|パーキング/;
 
 /** Split "鍵交換費用：22,000円、室内清掃費用：55,000円 / 24時間サポート 1,100円/月" into item strings. */
 export function splitCostSegments(text: string): string[] {
@@ -285,4 +285,18 @@ export function parseGuarantorAnnual(
     if (/(?:なし|無し|不要|無料)/.test(tail)) return 0;
   }
   return null;
+}
+
+/**
+ * Monthly parking fee from a 駐車場 cell.
+ * "空有 (2台) 13,200円" → 13200, "敷地内 1.1万円" → 11000, "無料" / "賃料込" → 0,
+ * "無" / "なし" / "-" / "空無" (no fee stated) → null.
+ */
+export function parseParkingFee(text: string | null | undefined): number | null {
+  const t = norm(text);
+  if (!t) return null;
+  if (/無料|賃料込|家賃込|込み|^込$|料金込/.test(t)) return 0;
+  const yen = extractYenAmount(t);
+  if (yen !== null) return yen;
+  return null; // "無", "なし", "-", "空無", "有" (no price) …
 }

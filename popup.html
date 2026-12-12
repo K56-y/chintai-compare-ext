@@ -47,13 +47,14 @@
       </div>
 
       <details class="settings">
-        <summary>初期費用のデフォルト設定（仲介手数料・保証料・火災保険/鍵交換・更新料）</summary>
+        <summary>デフォルト設定（仲介手数料・保証料・火災保険/鍵交換・更新料・駐車場）</summary>
         <form id="settings">
           <div class="grid">
             <label>仲介手数料（家賃の何ヶ月分・税込）<input name="brokerageMonths" type="number" min="0" max="1.1" step="0.05" required /></label>
             <label>保証会社初回（月額合計の何ヶ月分）<input name="guarantorRatio" type="number" min="0" max="2" step="0.05" required /></label>
             <label>火災保険・鍵交換の目安（円）<input name="insuranceKeyYen" type="number" min="0" max="500000" step="1000" required /></label>
             <label>更新料の目安（家賃の何ヶ月分・0〜1）<input name="renewalMonths" type="number" min="0" max="1" step="0.1" required /></label>
+            <label class="check"><input name="includeParking" type="checkbox" /> 駐車場代を常に含める（パネルの「駐車場を含める」を最初からオン）</label>
           </div>
           <div class="form-actions">
             <button type="submit" class="primary">設定を保存</button>

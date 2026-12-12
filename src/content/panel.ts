@@ -40,7 +40,8 @@ type InputField =
   | 'otherMonthly'
   | 'guarantorAnnual'
   | 'renewal'
-  | 'insuranceKey';
+  | 'insuranceKey'
+  | 'parkingFee';
 
 /** "鍵交換費用 ¥22,000・室内清掃 ¥55,000／24時間サポート ¥1,100/月" */
 export function describeCostItems(items: readonly CostItem[]): string {
@@ -92,6 +93,10 @@ const TEMPLATE = /* html */ `
         <label>徒歩分<input data-ref="walk" type="text" inputmode="numeric" autocomplete="off" /></label>
         <label>築年数<input data-ref="age" type="text" inputmode="numeric" autocomplete="off" /></label>
       </div>
+      <div class="row parking">
+        <label class="check"><input data-ref="includeParking" type="checkbox" /> 駐車場を含める</label>
+        <label>駐車場（円/月）<input data-ref="parkingFee" type="text" inputmode="numeric" autocomplete="off" placeholder="例: 1.1万" /></label>
+      </div>
       <div class="hidden-costs">
         <div class="hc-head">
           <span>隠れコスト（自動抽出・編集可）</span>
@@ -133,6 +138,7 @@ type Refs = Record<InputField, HTMLInputElement> & {
   sqm: HTMLSpanElement;
   breakdown: HTMLDivElement;
   clearHidden: HTMLButtonElement;
+  includeParking: HTMLInputElement;
   costItems: HTMLDivElement;
   memo: HTMLTextAreaElement;
   save: HTMLButtonElement;
@@ -154,6 +160,7 @@ const INPUTS: readonly InputField[] = [
   'guarantorAnnual',
   'renewal',
   'insuranceKey',
+  'parkingFee',
 ];
 
 const str = (n: number | null) => (n === null ? '' : String(n));
@@ -183,6 +190,10 @@ export interface PanelValues {
   renewalFee: number | null;
   /** null → automatic estimate (reduced by itemized key / insurance). */
   insuranceKey: number | null;
+  /** 駐車場の月額; null when empty. */
+  parkingFee: number | null;
+  /** State of the "駐車場を含める" checkbox. */
+  includeParking: boolean;
 }
 
 export class CostPanel {
@@ -194,12 +205,17 @@ export class CostPanel {
   /** Hidden-cost items currently in effect (extracted, or [] after クリア). */
   private items: CostItem[] = [];
   private itemsCleared = false;
+  /** Default for "駐車場を含める" (popup: 駐車場代を常に含める). */
+  private defaultIncludeParking: boolean;
+  /** The user ticked/unticked the checkbox for the current listing. */
+  private parkingToggled = false;
   private readonly edited = new Set<InputField>();
   private statusTimer: number | undefined;
 
   constructor(opts: PanelOptions) {
     this.opts = opts;
     this.fees = normalizeFees(opts.settings.fees);
+    this.defaultIncludeParking = opts.settings.includeParking ?? false;
     this.host = document.createElement('div');
     this.host.id = HOST_ID;
     // Host element styles: fixed in the corner, above everything, immune to page layout.
@@ -218,6 +234,7 @@ export class CostPanel {
     });
     this.r = refs as unknown as Refs;
     this.r.site.textContent = SITE_LABELS[opts.site];
+    this.r.includeParking.checked = this.defaultIncludeParking;
     this.bind();
     this.setCollapsed(opts.settings.panelCollapsed, false);
     this.recalc();
@@ -241,12 +258,21 @@ export class CostPanel {
     this.recalc();
   }
 
+  /** Apply settings changed in the popup: fees, and the parking default unless the user already toggled it here. */
+  applySettings(settings: Pick<Settings, 'fees' | 'includeParking'>): void {
+    this.defaultIncludeParking = settings.includeParking;
+    if (!this.parkingToggled) this.r.includeParking.checked = settings.includeParking;
+    this.setFees(settings.fees);
+  }
+
   /** Apply freshly extracted listing info. Fields the user edited are kept unless the URL changed. */
   setListing(info: ListingInfo, state: ExtractState): void {
     const isNew = !this.listing || this.listing.url !== info.url;
     if (isNew) {
       this.edited.clear();
       this.itemsCleared = false;
+      this.parkingToggled = false;
+      this.r.includeParking.checked = this.defaultIncludeParking;
       this.r.memo.value = '';
       this.setStatus('');
     }
@@ -270,6 +296,7 @@ export class CostPanel {
       guarantorAnnual: str(info.guarantorAnnual ?? null),
       renewal: str(info.renewalFee ?? null),
       insuranceKey: '',
+      parkingFee: str(info.parkingFee ?? null),
     };
     const hidden: InputField[] = ['otherOneTime', 'otherMonthly', 'guarantorAnnual'];
     for (const f of INPUTS) {
@@ -311,6 +338,8 @@ export class CostPanel {
       guarantorAnnual: opt(parseYen(r.guarantorAnnual.value)),
       renewalFee: parseRenewalFee(r.renewal.value, rent || null),
       insuranceKey: opt(parseYen(r.insuranceKey.value)),
+      parkingFee: opt(parseYen(r.parkingFee.value)),
+      includeParking: r.includeParking.checked,
     };
   }
 
@@ -343,6 +372,10 @@ export class CostPanel {
     });
     r.save.addEventListener('click', () => void this.save());
     r.clearHidden.addEventListener('click', () => this.clearHidden());
+    r.includeParking.addEventListener('change', () => {
+      this.parkingToggled = true;
+      this.recalc();
+    });
 
     // Keep page keyboard shortcuts from firing while typing in the panel.
     for (const type of ['keydown', 'keyup', 'keypress'] as const) {
@@ -390,9 +423,16 @@ export class CostPanel {
       c.otherMonthly ? `その他月額 ${formatYen(c.otherMonthly)}×24` : '',
       c.guarantorRenewal ? `保証更新 ${formatYen(c.guarantorRenewal)}` : '',
     ].filter(Boolean);
+    const parkingNote =
+      v.parkingFee !== null && v.parkingFee > 0
+        ? c.parking > 0
+          ? `（月額合計に駐車場 ${formatYen(c.parking)} を含む）`
+          : `（駐車場 ${formatYen(v.parkingFee)} は含めていません）`
+        : '';
     r.breakdown.textContent = has
       ? `初期費用内訳: 敷金 ${formatYen(v.deposit)}・礼金 ${formatYen(v.keyMoney)}・仲介(${f.brokerageMonths}ヶ月) ${formatYen(c.brokerageFee)}・保証(${Math.round(f.guarantorRatio * 100)}%) ${formatYen(c.guarantorFee)}・保険/鍵 ${formatYen(c.insuranceKey)}${extras.map((e) => `・${e}`).join('')}／2年で加算: ${recurring.join('・')}`
       : '家賃を入力すると2年間の総額を計算します';
+    if (has && parkingNote) r.breakdown.textContent += parkingNote;
 
     r.renewal.placeholder = `既定 ${f.renewalMonths}ヶ月`;
     r.insuranceKey.placeholder = `概算 ${formatYen(est.yen)}`;
@@ -436,6 +476,8 @@ export class CostPanel {
       renewalFee: c.renewalFee,
       insuranceKey: c.insuranceKey,
       otherCostNote: describeCostItems(this.items).slice(0, 500),
+      parkingFee: v.parkingFee,
+      includeParking: v.includeParking,
       memo: this.r.memo.value.trim().slice(0, 1000),
       savedAt: new Date().toISOString(),
     };

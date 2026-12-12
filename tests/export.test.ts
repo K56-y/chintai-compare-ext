@@ -50,6 +50,20 @@ describe('hidden-cost columns', () => {
     for (const c of ['その他一時金', 'その他月額', '保証会社更新料(年)', '更新料', '火災保険・鍵交換', 'その他費用内訳']) expect(h).toContain(c);
     expect(row).toContain(',77000,1100,10000,0,17500,"鍵交換 ¥22,000, 清掃 ¥55,000",');
   });
+  it('exports 駐車場代 and whether it was included', () => {
+    const rows = toTsv([listing({ parkingFee: 13200, includeParking: true }), listing({ parkingFee: 8800, includeParking: false }), listing()])
+      .split('\n')
+      .map((r) => r.split('\t'));
+    const fee = rows[0].indexOf('駐車場代');
+    const flag = rows[0].indexOf('駐車場を含める');
+    expect(fee).toBeGreaterThan(-1);
+    expect(flag).toBe(fee + 1);
+    expect([rows[1][fee], rows[1][flag]]).toEqual(['13200', 'はい']);
+    expect([rows[2][fee], rows[2][flag]]).toEqual(['8800', 'いいえ']);
+    expect([rows[3][fee], rows[3][flag]]).toEqual(['', '']); // saved before this version
+    expect(toCsv([listing({ parkingFee: 13200, includeParking: true })])).toContain(',13200,はい,');
+  });
+
   it('leaves the columns empty for listings saved by older versions', () => {
     const tsv = toTsv([listing()]);
     const cells = tsv.split('\n')[1].split('\t');

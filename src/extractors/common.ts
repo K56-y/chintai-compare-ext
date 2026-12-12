@@ -14,6 +14,7 @@ import {
   parseFeeAmount,
   parseGuarantorAnnual,
   parseLayout,
+  parseParkingFee,
   parseRenewalFee,
   parseWalkMinutes,
   parseYen,
@@ -134,6 +135,7 @@ const LABELS = {
   age: [/^(?:築年数|築年月|築年数\/築年月|竣工|完成時期|建築年月)$/, /築/],
   renewal: [/^更新料$/, /^更新料/, /^更新(?:時)?費用$/],
   guarantor: [/^保証会社$/, /^保証会社/, /^保証(?:人|委託)/],
+  parking: [/^(?:駐車場|駐車場料金|駐車場代|駐車料金|駐車場\(月額\)|パーキング)$/, /^駐車場(?!.*駐輪)/],
 } as const;
 
 /** Cells that list extra fees as "項目名：金額" — the cell name decides the default kind. */
@@ -244,6 +246,8 @@ export function extractListing(
     if (guarantorAnnual !== null) break;
   }
 
+  const parkingFee = parseParkingFee(byLabel(pairs, LABELS.parking));
+
   const name = cleanName(
     firstText(doc, sel.name) ||
       textOf(doc.querySelector('h1')) ||
@@ -265,6 +269,7 @@ export function extractListing(
     otherCosts,
     renewalFee,
     guarantorAnnual,
+    parkingFee,
     url: `${url.origin}${url.pathname}${url.search}`,
   };
 }

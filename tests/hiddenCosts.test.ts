@@ -6,6 +6,7 @@ import {
   parseCostItems,
   parseFeeAmount,
   parseGuarantorAnnual,
+  parseParkingFee,
   parseRenewalFee,
   splitCostSegments,
   sumCostItems,
@@ -221,5 +222,40 @@ describe('calculateCosts with hidden costs', () => {
     expect(calculateCosts({ ...base, otherOneTime: 0, otherMonthly: 0, guarantorAnnual: null, renewalFee: null, insuranceKey: null })).toEqual(
       calculateCosts(base),
     );
+  });
+});
+
+describe('parseParkingFee', () => {
+  it.each([
+    ['空有 (2台) 13,200円', 13200],
+    ['敷地内 1.1万円', 11000],
+    ['敷地内 1.1万円(税込)', 11000],
+    ['15,000円～16,500円', 15000],
+    ['¥8,800/月', 8800],
+    ['無料', 0],
+    ['賃料込', 0],
+    ['家賃込み', 0],
+  ])('%s → %d', (t, n) => expect(parseParkingFee(t)).toBe(n));
+  it.each(['無', 'なし', '-', '空無', '有', '空有 (2台)', ''])('%s → null', (t) => expect(parseParkingFee(t)).toBeNull());
+});
+
+describe('calculateCosts with parking', () => {
+  const base = { rent: 85000, managementFee: 5000, deposit: 85000, keyMoney: 85000, area: 25.4, parkingFee: 13200 };
+  it('ignores the fee unless includeParking is true', () => {
+    const off = calculateCosts(base);
+    expect(off.parking).toBe(0);
+    expect(off.monthlyTotal).toBe(90000);
+    expect(off).toEqual(calculateCosts({ ...base, parkingFee: null }));
+  });
+  it('adds it to 月額合計 / 2年総額 / 実質月額 but not ㎡単価 when included', () => {
+    const off = calculateCosts(base);
+    const on = calculateCosts({ ...base, includeParking: true });
+    expect(on.parking).toBe(13200);
+    expect(on.monthlyTotal).toBe(103200);
+    expect(on.guarantorFee).toBe(51600);
+    expect(on.twoYearTotal - off.twoYearTotal).toBe(13200 * 24 + 6600);
+    expect(on.trueMonthly).toBe(Math.round(on.twoYearTotal / 24));
+    expect(on.pricePerSqm).toBe(off.pricePerSqm);
+    expect(calculateCosts({ ...base, includeParking: true, parkingFee: null }).monthlyTotal).toBe(90000);
   });
 });

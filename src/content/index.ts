@@ -83,7 +83,7 @@ async function main(ext: Extractor): Promise<void> {
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[SETTINGS_KEY] && panel) {
-      panel.setFees(mergeSettings(changes[SETTINGS_KEY].newValue).fees);
+      panel.applySettings(mergeSettings(changes[SETTINGS_KEY].newValue));
     }
   });
 

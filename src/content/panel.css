@@ -383,3 +383,27 @@ textarea:focus {
   color: var(--muted);
   line-height: 1.5;
 }
+
+.parking {
+  align-items: end;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check input {
+  all: revert;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}

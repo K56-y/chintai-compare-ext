@@ -30,6 +30,11 @@ export const EXPORT_COLUMNS: readonly Column[] = [
   { header: '更新料', value: (l) => l.renewalFee ?? null },
   { header: '火災保険・鍵交換', value: (l) => l.insuranceKey ?? null },
   { header: 'その他費用内訳', value: (l) => l.otherCostNote ?? '' },
+  { header: '駐車場代', value: (l) => l.parkingFee ?? null },
+  {
+    header: '駐車場を含める',
+    value: (l) => (l.includeParking === undefined ? '' : l.includeParking ? 'はい' : 'いいえ'),
+  },
   { header: 'メモ', value: (l) => l.memo },
   { header: 'URL', value: (l) => l.url },
   { header: '保存日時', value: (l) => formatDateTime(l.savedAt) },

@@ -80,6 +80,7 @@ describe('SUUMO extractor', () => {
       otherCosts: [],
       renewalFee: null,
       guarantorAnnual: null,
+      parkingFee: null,
       url: 'https://suumo.jp/chintai/jnc_000012345678/?bc=100&utm_source=x',
     });
   });
@@ -257,5 +258,28 @@ describe('hidden costs', () => {
     const info = athome.extract(doc(html), new URL('https://www.athome.co.jp/chintai/1234567890/'), NOW);
     expect(info.guarantorAnnual).toBe(10000);
     expect(info.otherCosts).toEqual([{ label: '町会費', amount: 200, kind: 'monthly', category: 'other' }]);
+  });
+});
+
+describe('parking', () => {
+  const row = (label: string, value: string) => `<table><tr><th>賃料</th><td>8万円</td></tr><tr><th>${label}</th><td>${value}</td></tr></table>`;
+  it.each([
+    [suumo, 'https://suumo.jp/chintai/jnc_1/', '駐車場', '空有 (2台) 13,200円', 13200],
+    [homes, 'https://www.homes.co.jp/chintai/room/abc/', '駐車場', '敷地内 1.1万円', 11000],
+    [athome, 'https://www.athome.co.jp/chintai/1234567890/', '駐車場', '無料', 0],
+    [athome, 'https://www.athome.co.jp/chintai/1234567890/', '駐車場料金', '賃料込', 0],
+    [suumo, 'https://suumo.jp/chintai/jnc_1/', '駐車場', '無', null],
+    [homes, 'https://www.homes.co.jp/chintai/room/abc/', '駐車場', 'なし', null],
+  ] as const)('%#: %s %s → %s', (ext, url, label, value, expected) => {
+    expect(ext.extract(doc(row(label, value)), new URL(url), NOW).parkingFee).toBe(expected);
+  });
+
+  it('ignores 駐輪場 and keeps parking out of the hidden monthly costs', () => {
+    const html = `<table><tr><th>賃料</th><td>8万円</td></tr>
+      <tr><th>駐輪場</th><td>500円</td></tr>
+      <tr><th>その他月額費用</th><td>駐車場代：13,200円、24時間サポート：1,100円</td></tr></table>`;
+    const info = athome.extract(doc(html), new URL('https://www.athome.co.jp/chintai/1234567890/'), NOW);
+    expect(info.parkingFee).toBeNull();
+    expect(info.otherCosts).toEqual([{ label: '24時間サポート', amount: 1100, kind: 'monthly', category: 'other' }]);
   });
 });

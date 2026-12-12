@@ -16,7 +16,7 @@ const store = createStore({
 });
 
 const info = suumo.extract(document, new URL('https://example.com/chintai/jnc_000000000001/'));
-if (info.rent !== 85000 || info.walkMinutes !== 7 || info.otherCosts.length !== 3 || info.guarantorAnnual !== 10000 || info.renewalFee !== 0) throw new Error(`mock extraction failed: ${JSON.stringify(info)}`);
+if (info.rent !== 85000 || info.walkMinutes !== 7 || info.otherCosts.length !== 3 || info.guarantorAnnual !== 10000 || info.renewalFee !== 0 || info.parkingFee !== 13200) throw new Error(`mock extraction failed: ${JSON.stringify(info)}`);
 
 const panel = new CostPanel({ site: 'suumo', store, settings: DEFAULT_SETTINGS, onRefresh() {} });
 panel.host.style.cssText += ';top:100px;bottom:auto;right:40px;zoom:0.86;';

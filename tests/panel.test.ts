@@ -36,6 +36,7 @@ const info: ListingInfo = {
   otherCosts: [],
   renewalFee: null,
   guarantorAnnual: null,
+  parkingFee: null,
   url: 'https://suumo.jp/chintai/jnc_000000000001/',
 };
 
@@ -237,6 +238,72 @@ describe('CostPanel', () => {
     expect(q<HTMLInputElement>('renewal').value).toBe('');
     expect(q<HTMLInputElement>('renewal').placeholder).toBe('既定 1ヶ月');
     expect(q('breakdown').textContent).toContain('更新料(1ヶ月) ¥85,000');
+  });
+
+  describe('parking', () => {
+    const withParking = { ...info, parkingFee: 13200 };
+
+    it('fills the extracted fee but leaves it out until "駐車場を含める" is ticked', () => {
+      const { panel, q } = setup();
+      panel.setListing(withParking, 'ok');
+      expect(q<HTMLInputElement>('parkingFee').value).toBe('13200');
+      expect(q<HTMLInputElement>('includeParking').checked).toBe(false);
+      expect(q('monthly').textContent).toBe('¥90,000');
+      expect(q('trueMonthly').textContent).toBe('¥107,854');
+      expect(q('breakdown').textContent).toContain('駐車場 ¥13,200 は含めていません');
+    });
+
+    it('adds the fee to 月額合計, 2年総額 (×24) and 実質月額 when ticked', () => {
+      const { panel, q } = setup();
+      panel.setListing(withParking, 'ok');
+      const box = q<HTMLInputElement>('includeParking');
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      expect(q('monthly').textContent).toBe('¥103,200');
+      // guarantor first fee follows 月額合計 (0.5 × 13,200 = 6,600 more), plus 13,200 × 24
+      const total = 2588500 + 6600 + 13200 * 24;
+      expect(q('twoYear').textContent).toBe(`¥${total.toLocaleString('en-US')}`);
+      expect(q('trueMonthly').textContent).toBe(`¥${Math.round(total / 24).toLocaleString('en-US')}`);
+      expect(q('sqm').textContent).toBe('¥3,543/㎡'); // ㎡単価 stays housing-only
+      expect(q('breakdown').textContent).toContain('月額合計に駐車場 ¥13,200 を含む');
+      expect(q('pillText').textContent).toBe(`実質月額 ¥${Math.round(total / 24).toLocaleString('en-US')}`);
+    });
+
+    it('accepts a hand-typed fee', () => {
+      const { panel, q, type } = setup({ ...DEFAULT_SETTINGS, includeParking: true });
+      panel.setListing(info, 'ok');
+      expect(q<HTMLInputElement>('parkingFee').value).toBe('');
+      type('parkingFee', '1.1万');
+      expect(q('monthly').textContent).toBe('¥101,000');
+    });
+
+    it('starts ticked when the popup setting says "常に含める", and follows setting changes until toggled', () => {
+      const { panel, q } = setup({ ...DEFAULT_SETTINGS, includeParking: true });
+      panel.setListing(withParking, 'ok');
+      const box = q<HTMLInputElement>('includeParking');
+      expect(box.checked).toBe(true);
+      expect(q('monthly').textContent).toBe('¥103,200');
+      panel.applySettings({ fees: DEFAULT_SETTINGS.fees, includeParking: false });
+      expect(box.checked).toBe(false);
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      panel.applySettings({ fees: DEFAULT_SETTINGS.fees, includeParking: false });
+      expect(box.checked).toBe(true); // the user's choice for this listing wins
+      panel.setListing({ ...withParking, url: 'https://suumo.jp/chintai/jnc_9/' }, 'ok');
+      expect(box.checked).toBe(false); // next listing starts from the default again
+    });
+
+    it('saves the fee and the flag', async () => {
+      const { panel, q, store } = setup();
+      panel.setListing(withParking, 'ok');
+      const box = q<HTMLInputElement>('includeParking');
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      q<HTMLButtonElement>('save').click();
+      await flush();
+      const [saved] = await store.getListings();
+      expect(saved).toMatchObject({ parkingFee: 13200, includeParking: true, monthlyTotal: 103200, pricePerSqm: 3543 });
+    });
   });
 
   it('never renders page text as HTML', () => {

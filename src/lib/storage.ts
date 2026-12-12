@@ -16,12 +16,15 @@ export interface Settings {
   fees: FeeSettings;
   sortKey: SortKey;
   panelCollapsed: boolean;
+  /** Default state of the panel's "駐車場を含める" checkbox (popup: 駐車場代を常に含める). */
+  includeParking: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   fees: { ...DEFAULT_FEES },
   sortKey: 'trueMonthly',
   panelCollapsed: false,
+  includeParking: false,
 };
 
 export const LISTINGS_KEY = 'savedListings';
@@ -37,6 +40,7 @@ export function mergeSettings(raw: unknown): Settings {
     fees: normalizeFees(s.fees as Partial<FeeSettings> | undefined),
     sortKey: isSortKey(s.sortKey) ? s.sortKey : DEFAULT_SETTINGS.sortKey,
     panelCollapsed: typeof s.panelCollapsed === 'boolean' ? s.panelCollapsed : DEFAULT_SETTINGS.panelCollapsed,
+    includeParking: typeof s.includeParking === 'boolean' ? s.includeParking : DEFAULT_SETTINGS.includeParking,
   };
 }
 

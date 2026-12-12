@@ -82,6 +82,10 @@ describe('store', () => {
     expect((await store.saveSettings({ panelCollapsed: true })).fees.renewalMonths).toBe(0);
     expect(mergeSettings({ sortKey: 'bogus', fees: { renewalMonths: 9 } })).toMatchObject({ sortKey: 'trueMonthly', fees: { renewalMonths: 1 } });
     expect(mergeSettings('garbage')).toEqual(DEFAULT_SETTINGS);
+    expect(DEFAULT_SETTINGS.includeParking).toBe(false);
+    expect((await store.saveSettings({ includeParking: true })).includeParking).toBe(true);
+    expect((await store.getSettings()).fees.renewalMonths).toBe(0); // other settings kept
+    expect(mergeSettings({ includeParking: 'yes' }).includeParking).toBe(false);
   });
 
   it('normalizes listing URLs for identity', () => {

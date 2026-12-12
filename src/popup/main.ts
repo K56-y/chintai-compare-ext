@@ -2,7 +2,7 @@ import { cheapestId, isSortKey, SORT_OPTIONS, sortListings, type SortKey } from 
 import { DEFAULT_FEES, formatMan, formatYen, normalizeFees, type FeeSettings } from '../lib/cost';
 import { csvFileName, toCsv, toTsv } from '../lib/export';
 import { FREE_TIER_ITEM_LIMIT, getLicenseStatus } from '../lib/license';
-import { chromeStore, LISTINGS_KEY } from '../lib/storage';
+import { chromeStore, DEFAULT_SETTINGS, LISTINGS_KEY, type Settings } from '../lib/storage';
 import { SITE_LABELS, type SavedListing } from '../lib/types';
 import './popup.css';
 
@@ -62,6 +62,7 @@ function describe(l: SavedListing): string {
     l.otherOneTime ? `他一時金${shortYen(l.otherOneTime)}` : '',
     l.otherMonthly ? `他月額${formatYen(l.otherMonthly)}` : '',
     l.guarantorAnnual ? `保証更新${formatYen(l.guarantorAnnual)}/年` : '',
+    l.parkingFee ? `駐車場${formatYen(l.parkingFee)}${l.includeParking ? '込' : '(未算入)'}` : '',
   ]
     .filter(Boolean)
     .join('・');
@@ -172,21 +173,24 @@ async function copyTsv(): Promise<void> {
 const field = (name: keyof FeeSettings) => form.elements.namedItem(name) as HTMLInputElement;
 const FEE_KEYS = Object.keys(DEFAULT_FEES) as (keyof FeeSettings)[];
 
-function loadFees(f: FeeSettings): void {
-  for (const k of FEE_KEYS) field(k).value = String(f[k]);
+const parkingBox = () => form.elements.namedItem('includeParking') as HTMLInputElement;
+
+function loadFees(s: Pick<Settings, 'fees' | 'includeParking'>): void {
+  for (const k of FEE_KEYS) field(k).value = String(s.fees[k]);
+  parkingBox().checked = s.includeParking;
 }
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const fees = normalizeFees(Object.fromEntries(FEE_KEYS.map((k) => [k, field(k).value])));
-  const saved = await store.saveSettings({ fees });
-  loadFees(saved.fees);
+  const saved = await store.saveSettings({ fees, includeParking: parkingBox().checked });
+  loadFees(saved);
   toast('設定を保存しました');
 });
 
 $('resetFees').addEventListener('click', async () => {
-  const saved = await store.saveSettings({ fees: { ...DEFAULT_FEES } });
-  loadFees(saved.fees);
+  const saved = await store.saveSettings({ fees: { ...DEFAULT_FEES }, includeParking: DEFAULT_SETTINGS.includeParking });
+  loadFees(saved);
   toast('初期値に戻しました');
 });
 
@@ -226,7 +230,7 @@ async function init(): Promise<void> {
   listings = loaded;
   sortKey = settings.sortKey;
   sortEl.value = sortKey;
-  loadFees(settings.fees);
+  loadFees(settings);
   render();
   $('license').textContent = license.isPro ? '保存件数：無制限' : `保存件数：${listings.length}/${FREE_TIER_ITEM_LIMIT}件`;
 }

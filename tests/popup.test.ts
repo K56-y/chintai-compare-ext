@@ -7,7 +7,7 @@ import { listing } from './fixtures';
 const data: Record<string, unknown> = {
   savedListings: [
     listing({ id: 'a', name: '物件A', url: 'https://suumo.jp/chintai/jnc_a/', trueMonthly: 110000, initialCost: 300000, walkMinutes: 12, pricePerSqm: 3000 }),
-    listing({ id: 'b', name: '物件B', url: 'https://www.homes.co.jp/chintai/room/b/', site: 'homes', trueMonthly: 95000, initialCost: 420000, walkMinutes: 5, pricePerSqm: 4100, memo: '南向き' }),
+    listing({ id: 'b', name: '物件B', url: 'https://www.homes.co.jp/chintai/room/b/', site: 'homes', trueMonthly: 95000, initialCost: 420000, walkMinutes: 5, pricePerSqm: 4100, memo: '南向き', parkingFee: 13200, includeParking: true }),
     listing({ id: 'c', name: '物件C', url: 'javascript:alert(1)', site: 'athome', trueMonthly: 102000, initialCost: 250000, walkMinutes: null, pricePerSqm: null }),
   ],
 };
@@ -43,6 +43,7 @@ describe('popup', () => {
     const best = document.querySelector('#rows tr.best');
     expect(best?.querySelector('.name')?.textContent).toBe('物件B');
     expect(best?.querySelector('.badge')?.textContent).toBe('最安');
+    expect(best?.querySelector('.meta')?.textContent).toContain('駐車場¥13,200込');
     expect(document.getElementById('best')!.textContent).toBe('¥95,000');
     expect(document.getElementById('count')!.textContent).toBe('3');
     expect(document.getElementById('license')!.textContent).toBe('保存件数：無制限');
@@ -77,8 +78,12 @@ describe('popup', () => {
     const form = document.getElementById('settings') as HTMLFormElement;
     (form.elements.namedItem('brokerageMonths') as HTMLInputElement).value = '0.55';
     (form.elements.namedItem('renewalMonths') as HTMLInputElement).value = '0';
+    const parking = form.elements.namedItem('includeParking') as HTMLInputElement;
+    expect(parking.checked).toBe(false);
+    parking.checked = true;
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     await flush();
+    expect((data.settings as { includeParking: boolean }).includeParking).toBe(true);
     expect((data.settings as { fees: unknown }).fees).toEqual({ brokerageMonths: 0.55, guarantorRatio: 0.5, insuranceKeyYen: 35000, renewalMonths: 0 });
   });
 
