@@ -42,14 +42,15 @@
       </p>
       <h3>2-2. ユーザーが保存する情報</h3>
       <p>
-        「比較リストに保存」を押した物件の上記情報・計算結果・任意で入力したメモ、およびユーザーが設定した初期費用のデフォルト値（仲介手数料・保証料・火災保険/鍵交換・更新料・駐車場代を含めるかどうか）、並び替え順、パネルの開閉状態を、Chromeの <code>chrome.storage.local</code>（お使いの端末内の領域）に保存します。
+        「比較リストに保存」を押した物件の上記情報・計算結果・任意で入力したメモ、およびユーザーが設定した初期費用のデフォルト値（仲介手数料・保証料・火災保険/鍵交換・更新料・駐車場代を含めるかどうか）、★の候補ID、並び替え順、パネルの開閉状態を、Chromeの <code>chrome.storage.local</code>（お使いの端末内の領域）に保存します。
       </p>
 
       <h2>3. 外部送信・第三者提供</h2>
       <ul>
         <li>本拡張機能は、開発者や第三者のサーバーへ一切のデータを送信しません（外部サーバー・API・解析ツール・広告・トラッキングを使用していません）。</li>
+        <li>「すみかえ計算室で比較」を選んだ場合に限り、別タブで開発者の比較サイトが開きます。同サイトの相談先一覧はアフィリエイト広告を含み、開くとA8.netによる広告計測が行われます。物件名・URL・見積額・メモは引き継ぎません。通常の閲覧に伴い、配信元のCloudflareがIPアドレス等を処理します。</li>
         <li>データを販売・共有・第三者提供することはありません。</li>
-        <li>CSVダウンロード・TSVコピーは、ユーザーの操作によって端末内のファイル・クリップボードに出力されるだけです。</li>
+        <li>CSVダウンロード・TSVコピー・試算用コピーは、ユーザーの操作によって端末内のファイル・クリップボードに出力されるだけです。</li>
       </ul>
 
       <h2>4. 権限について</h2>
@@ -100,7 +101,7 @@
 
       <h2>3. Data transmission and sharing</h2>
       <ul>
-        <li>The Extension sends no data to the developer or any third party. It uses no external servers, APIs, analytics, advertising or tracking.</li>
+        <li>Saved listings and starred IDs stay on this device. Only a click opens our moving calculator in another tab. No listing data or referrer is attached. The separate provider directory uses A8.net affiliate advertising and measurement. Cloudflare processes normal connection data such as IP addresses when serving the website.</li>
         <li>No data is sold, shared or transferred to third parties.</li>
         <li>CSV download and TSV copy only write to a local file or your clipboard when you ask for it.</li>
       </ul>
